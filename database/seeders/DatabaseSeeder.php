@@ -16,6 +16,7 @@ class DatabaseSeeder extends Seeder
         //Seed Master Data Soal Psikotes (Baru)
         $this->call([
             PsychologicalQuestionSeeder::class,
+            ReferenceTypeSeeder::class,
         ]);
 
         // Create Admin User

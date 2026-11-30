@@ -1,28 +1,53 @@
 @extends('layouts.seeker')
 
 @section('content')
+@php
+    $oldReferences = old('references');
+    if (!is_array($oldReferences) || count($oldReferences) === 0) {
+        $oldReferences = [[]];
+    } else {
+        $oldReferences = array_values($oldReferences);
+    }
+
+    $initialStep = 1;
+    if ($errors->any()) {
+        $initialStep = $errors->hasAny(['resume', 'cover_letter_file']) ? 1 : 2;
+    }
+@endphp
+
 <div class="container py-5">
     <div class="row justify-content-center">
         <div class="col-lg-9">
             <div class="d-flex justify-content-between mb-5 position-relative">
                 <div class="step-item text-center">
-                    <div class="step-circle active" id="dot-1">1</div>
+                    <div class="step-circle {{ $initialStep >= 1 ? 'active' : '' }}" id="dot-1">1</div>
                     <div class="small fw-bold mt-2">Pilih Dokumen</div>
                 </div>
                 <div class="step-item text-center">
-                    <div class="step-circle" id="dot-2">2</div>
+                    <div class="step-circle {{ $initialStep >= 2 ? 'active' : '' }}" id="dot-2">2</div>
                     <div class="small fw-bold mt-2">Pertanyaan</div>
                 </div>
                 <div class="step-item text-center">
-                    <div class="step-circle" id="dot-3">3</div>
+                    <div class="step-circle {{ $initialStep >= 3 ? 'active' : '' }}" id="dot-3">3</div>
                     <div class="small fw-bold mt-2">Review & Kirim</div>
                 </div>
             </div>
 
+            @if ($errors->any())
+                <div class="alert alert-danger border-0 shadow-sm rounded-4 mb-4 p-4">
+                    <h6 class="fw-bold mb-2"><i class="fas fa-exclamation-triangle me-2"></i>Mohon periksa kembali isian formulir Anda:</h6>
+                    <ul class="mb-0 small">
+                        @foreach ($errors->all() as $error)
+                            <li>{{ $error }}</li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
+
             <form action="{{ route('seeker.jobs.apply.submit', $job) }}" method="POST" enctype="multipart/form-data" id="multiStepForm">
                 @csrf
 
-                <div class="step-content" id="step-1">
+                <div class="step-content {{ $initialStep !== 1 ? 'd-none' : '' }}" id="step-1">
                     <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
                         <div class="card-body p-4 p-lg-5">
                             <div class="d-flex justify-content-between align-items-center mb-4">
@@ -95,7 +120,7 @@
                     </div>
                 </div>
 
-                <div class="step-content d-none" id="step-2">
+                <div class="step-content {{ $initialStep !== 2 ? 'd-none' : '' }}" id="step-2">
                     <div class="card border-0 shadow-sm rounded-4 p-4 p-lg-5">
                         <div class="mb-5 border-bottom pb-3">
                             <h5 class="fw-bold mb-1">Kuesioner Pra-Seleksi</h5>
@@ -107,9 +132,9 @@
                                 <label class="form-label-custom">Pertanyaan 1</label>
                                 <p class="text-dark fw-semibold mb-2">Apakah Anda menyatakan bahwa seluruh informasi profil dan dokumen yang Anda lampirkan adalah benar?</p>
                                 <select name="q1" class="form-select input-custom" required>
-                                    <option value="" disabled selected>Pilih jawaban...</option>
-                                    <option value="Ya">Ya, saya menyatakan benar dan dapat dipertanggungjawabkan</option>
-                                    <option value="Tidak">Tidak</option>
+                                    <option value="" disabled {{ old('q1') ? '' : 'selected' }}>Pilih jawaban...</option>
+                                    <option value="Ya" {{ old('q1') === 'Ya' ? 'selected' : '' }}>Ya, saya menyatakan benar dan dapat dipertanggungjawabkan</option>
+                                    <option value="Tidak" {{ old('q1') === 'Tidak' ? 'selected' : '' }}>Tidak</option>
                                 </select>
                             </div>
 
@@ -117,9 +142,9 @@
                                 <label class="form-label-custom">Pertanyaan 2</label>
                                 <p class="text-dark fw-semibold mb-2">Apakah Anda bersedia untuk bekerja penuh waktu (full-time) di kantor kami?</p>
                                 <select name="q2" class="form-select input-custom" required>
-                                    <option value="" disabled selected>Pilih jawaban...</option>
-                                    <option value="Ya">Ya, saya bersedia</option>
-                                    <option value="Tidak">Tidak, saya mencari remote/part-time</option>
+                                    <option value="" disabled {{ old('q2') ? '' : 'selected' }}>Pilih jawaban...</option>
+                                    <option value="Ya" {{ old('q2') === 'Ya' ? 'selected' : '' }}>Ya, saya bersedia</option>
+                                    <option value="Tidak" {{ old('q2') === 'Tidak' ? 'selected' : '' }}>Tidak, saya mencari remote/part-time</option>
                                 </select>
                             </div>
 
@@ -127,9 +152,9 @@
                                 <label class="form-label-custom">Pertanyaan 3</label>
                                 <p class="text-dark fw-semibold mb-2">Jika Anda tinggal di luar kota, apakah Anda bersedia untuk melakukan relokasi secara mandiri?</p>
                                 <select name="q3" class="form-select input-custom" required>
-                                    <option value="" disabled selected>Pilih jawaban...</option>
-                                    <option value="Ya">Ya, saya bersedia (atau sudah berdomisili sama)</option>
-                                    <option value="Tidak">Tidak bersedia</option>
+                                    <option value="" disabled {{ old('q3') ? '' : 'selected' }}>Pilih jawaban...</option>
+                                    <option value="Ya" {{ old('q3') === 'Ya' ? 'selected' : '' }}>Ya, saya bersedia (atau sudah berdomisili sama)</option>
+                                    <option value="Tidak" {{ old('q3') === 'Tidak' ? 'selected' : '' }}>Tidak bersedia</option>
                                 </select>
                             </div>
 
@@ -137,9 +162,9 @@
                                 <label class="form-label-custom">Pertanyaan 4</label>
                                 <p class="text-dark fw-semibold mb-2">Apakah Anda memiliki kendaraan pribadi untuk mendukung mobilitas kerja?</p>
                                 <select name="q4" class="form-select input-custom" required>
-                                    <option value="" disabled selected>Pilih jawaban...</option>
-                                    <option value="Ya">Ya, saya memiliki kendaraan pribadi</option>
-                                    <option value="Tidak">Tidak memiliki</option>
+                                    <option value="" disabled {{ old('q4') ? '' : 'selected' }}>Pilih jawaban...</option>
+                                    <option value="Ya" {{ old('q4') === 'Ya' ? 'selected' : '' }}>Ya, saya memiliki kendaraan pribadi</option>
+                                    <option value="Tidak" {{ old('q4') === 'Tidak' ? 'selected' : '' }}>Tidak memiliki</option>
                                 </select>
                             </div>
 
@@ -148,7 +173,7 @@
                                 <p class="text-dark fw-semibold mb-2">Berapa ekspektasi gaji bulanan (Take Home Pay) yang Anda harapkan?</p>
                                 <div class="input-group">
                                     <span class="input-group-text border-0 bg-light" style="border-radius: 12px 0 0 12px;">Rp</span>
-                                    <input type="number" name="q5" class="form-control input-custom" style="border-radius: 0 12px 12px 0;" placeholder="Contoh: 5000000" required>
+                                    <input type="number" name="q5" class="form-control input-custom" style="border-radius: 0 12px 12px 0;" placeholder="Contoh: 5000000" value="{{ old('q5') }}" required>
                                 </div>
                             </div>
 
@@ -156,15 +181,15 @@
                                 <label class="form-label-custom">Pertanyaan 6</label>
                                 <p class="text-dark fw-semibold mb-2">Beri nilai (1-10) untuk tingkat keahlian teknis Anda yang paling relevan dengan posisi ini.</p>
                                 <div class="d-flex align-items-center gap-3 mt-3">
-                                    <input type="range" name="q6" class="form-range flex-grow-1" min="1" max="10" step="1" id="q6Range" value="5" required>
-                                    <div class="bg-primary text-white rounded-3 d-flex align-items-center justify-content-center shadow-sm" style="width: 45px; height: 45px; font-size: 1.2rem; font-weight: bold;" id="q6Val">5</div>
+                                    <input type="range" name="q6" class="form-range flex-grow-1" min="1" max="10" step="1" id="q6Range" value="{{ old('q6', 5) }}" required>
+                                    <div class="bg-primary text-white rounded-3 d-flex align-items-center justify-content-center shadow-sm" style="width: 45px; height: 45px; font-size: 1.2rem; font-weight: bold;" id="q6Val">{{ old('q6', 5) }}</div>
                                 </div>
                             </div>
 
                             <div class="col-md-6">
                                 <label class="form-label-custom">Pertanyaan 7</label>
                                 <p class="text-dark fw-semibold mb-2">Kapan tanggal tercepat Anda bisa mulai bekerja jika Anda diterima?</p>
-                                <input type="date" name="q15" class="form-control input-custom" required>
+                                <input type="date" name="q15" class="form-control input-custom" value="{{ old('q15') }}" required>
                             </div>
 
                             <div class="col-12 mt-5">
@@ -174,54 +199,93 @@
                             <div class="col-12">
                                 <label class="form-label-custom">Pertanyaan 8</label>
                                 <p class="text-dark fw-semibold mb-2">Ceritakan satu pencapaian terbesar dalam karier/pendidikan Anda sejauh ini.</p>
-                                <textarea name="q7" class="form-control input-custom" rows="3" required placeholder="Jelaskan secara singkat apa yang Anda capai dan bagaimana cara Anda meraihnya..."></textarea>
+                                <textarea name="q7" class="form-control input-custom" rows="3" required placeholder="Jelaskan secara singkat apa yang Anda capai dan bagaimana cara Anda meraihnya...">{{ old('q7') }}</textarea>
                             </div>
 
                             <div class="col-12">
                                 <label class="form-label-custom">Pertanyaan 9</label>
                                 <p class="text-dark fw-semibold mb-2">Sebutkan satu keahlian spesifik yang membuat Anda merasa paling cocok untuk posisi ini.</p>
-                                <input type="text" name="q8" class="form-control input-custom" required placeholder="Contoh: Saya mahir menggunakan framework Laravel untuk membangun API yang cepat.">
+                                <input type="text" name="q8" class="form-control input-custom" value="{{ old('q8') }}" required placeholder="Contoh: Saya mahir menggunakan framework Laravel untuk membangun API yang cepat.">
                             </div>
 
                             <div class="col-md-6">
                                 <label class="form-label-custom">Pertanyaan 10</label>
                                 <p class="text-dark fw-semibold mb-2">Bagaimana preferensi gaya kerja Anda sehari-hari?</p>
                                 <select name="q9" class="form-select input-custom" required>
-                                    <option value="" disabled selected>Pilih jawaban...</option>
-                                    <option value="Mandiri">Saya lebih produktif bekerja secara mandiri</option>
-                                    <option value="Kolaborasi Tim">Saya lebih suka berkolaborasi dalam tim</option>
-                                    <option value="Fleksibel">Saya bisa beradaptasi dengan keduanya</option>
+                                    <option value="" disabled {{ old('q9') ? '' : 'selected' }}>Pilih jawaban...</option>
+                                    <option value="Mandiri" {{ old('q9') === 'Mandiri' ? 'selected' : '' }}>Saya lebih produktif bekerja secara mandiri</option>
+                                    <option value="Kolaborasi Tim" {{ old('q9') === 'Kolaborasi Tim' ? 'selected' : '' }}>Saya lebih suka berkolaborasi dalam tim</option>
+                                    <option value="Fleksibel" {{ old('q9') === 'Fleksibel' ? 'selected' : '' }}>Saya bisa beradaptasi dengan keduanya</option>
                                 </select>
                             </div>
 
                             <div class="col-md-6">
                                 <label class="form-label-custom">Pertanyaan 11</label>
                                 <p class="text-dark fw-semibold mb-2">Deskripsikan budaya atau lingkungan kerja yang paling memotivasi Anda.</p>
-                                <input type="text" name="q10" class="form-control input-custom" required placeholder="Contoh: Lingkungan yang terbuka, transparan, dan minim birokrasi kaku.">
+                                <input type="text" name="q10" class="form-control input-custom" value="{{ old('q10') }}" required placeholder="Contoh: Lingkungan yang terbuka, transparan, dan minim birokrasi kaku.">
                             </div>
 
                             <div class="col-12">
                                 <label class="form-label-custom">Pertanyaan 12</label>
                                 <p class="text-dark fw-semibold mb-2">Bagaimana cara Anda menyikapi kritik atau masukan negatif dari atasan Anda?</p>
-                                <textarea name="q11" class="form-control input-custom" rows="2" required placeholder="Tuliskan jawaban Anda di sini..."></textarea>
+                                <textarea name="q11" class="form-control input-custom" rows="2" required placeholder="Tuliskan jawaban Anda di sini...">{{ old('q11') }}</textarea>
                             </div>
 
                             <div class="col-12">
                                 <label class="form-label-custom">Pertanyaan 13</label>
                                 <p class="text-dark fw-semibold mb-2">Ceritakan pengalaman Anda saat harus menghadapi perbedaan pendapat dalam sebuah tim.</p>
-                                <textarea name="q12" class="form-control input-custom" rows="3" required placeholder="Bagaimana situasinya dan bagaimana Anda menyelesaikannya?"></textarea>
+                                <textarea name="q12" class="form-control input-custom" rows="3" required placeholder="Bagaimana situasinya dan bagaimana Anda menyelesaikannya?">{{ old('q12') }}</textarea>
                             </div>
 
                             <div class="col-12">
                                 <label class="form-label-custom">Pertanyaan 14</label>
                                 <p class="text-dark fw-semibold mb-2">Mengapa Anda tertarik melamar di perusahaan kami?</p>
-                                <textarea name="q13" class="form-control input-custom" rows="2" required placeholder="Apa yang membuat Anda memilih kami dibandingkan perusahaan lain?"></textarea>
+                                <textarea name="q13" class="form-control input-custom" rows="2" required placeholder="Apa yang membuat Anda memilih kami dibandingkan perusahaan lain?">{{ old('q13') }}</textarea>
                             </div>
 
                             <div class="col-12">
                                 <label class="form-label-custom">Pertanyaan 15</label>
                                 <p class="text-dark fw-semibold mb-2">Di mana Anda melihat diri Anda (target karier) dalam 1-3 tahun ke depan?</p>
-                                <input type="text" name="q14" class="form-control input-custom" required placeholder="Contoh: Saya ingin menjadi Senior Developer yang memimpin tim kecil.">
+                                <input type="text" name="q14" class="form-control input-custom" value="{{ old('q14') }}" required placeholder="Contoh: Saya ingin menjadi Senior Developer yang memimpin tim kecil.">
+                            </div>
+
+                            <div class="col-12 mt-5">
+                                <div class="border-bottom pb-2">
+                                    <h6 class="fw-bold mb-1">Bagian III: Referensi Kerja <span class="text-danger">*</span></h6>
+                                    <p class="text-muted small mb-0">Wajib mencantumkan minimal 1 referensi kerja. Pilih jenis referensi terlebih dahulu untuk mengisi detail kontak, dan klik <strong>+ Tambah Referensi</strong> jika ingin menambahkan lebih dari satu orang.</p>
+                                </div>
+                            </div>
+
+                            <div class="col-12">
+                                @if($referenceTypes->isEmpty())
+                                    <div class="alert alert-warning border-0 rounded-3 small mb-0">
+                                        <i class="fas fa-exclamation-circle me-2"></i> Master data jenis referensi belum tersedia. Hubungi administrator portal untuk mengaktifkan minimal satu jenis referensi.
+                                    </div>
+                                @else
+                                    <div id="references-container">
+                                        @foreach($oldReferences as $refIndex => $refData)
+                                            @include('seeker.jobs.partials.reference-item', [
+                                                'index' => $refIndex,
+                                                'ref' => is_array($refData) ? $refData : [],
+                                                'referenceTypes' => $referenceTypes,
+                                                'totalCount' => count($oldReferences),
+                                            ])
+                                        @endforeach
+                                    </div>
+
+                                    <template id="reference-item-template">
+                                        @include('seeker.jobs.partials.reference-item', [
+                                            'index' => '__INDEX__',
+                                            'ref' => [],
+                                            'referenceTypes' => $referenceTypes,
+                                            'totalCount' => 2,
+                                        ])
+                                    </template>
+
+                                    <button type="button" id="add-reference-btn" class="btn btn-outline-primary rounded-pill px-4 fw-bold mt-2">
+                                        <i class="fas fa-plus me-1"></i> Tambah Referensi
+                                    </button>
+                                @endif
                             </div>
                         </div>
 
@@ -238,8 +302,9 @@
                         <h5 class="fw-bold">Review Lamaran</h5>
                         <p class="text-muted small">Silakan periksa kembali semua dokumen dan jawaban Anda. Data yang sudah dikirim tidak dapat diubah kembali.</p>
                         <div class="alert alert-info py-2 small mb-4">
-                            Semua pertanyaan q1 s/d q15 telah terisi.
+                            Semua pertanyaan kuesioner (q1 s/d q15) dan data Referensi Kerja telah terisi.
                         </div>
+                        <div id="review-references-summary" class="text-start mb-4"></div>
                         <div class="d-flex justify-content-center gap-3">
                             <button type="button" class="btn btn-light px-4 fw-bold" onclick="nextStep(2)">Cek Jawaban</button>
                             <button type="submit" class="btn btn-success px-5 fw-bold shadow-sm">Kirim Lamaran Sekarang</button>
@@ -296,22 +361,31 @@
     function nextStep(step) {
         // Ambil container step yang sedang aktif saat ini
         const currentStepDiv = document.querySelector('.step-content:not(.d-none)');
+        const currentStepNum = Number(currentStepDiv.id.replace('step-', ''));
 
-        // Cari semua input, select, dan textarea yang memiliki atribut 'required' di step ini
-        const inputs = currentStepDiv.querySelectorAll('input[required], select[required], textarea[required]');
+        // Hanya validasi saat maju ke step berikutnya
+        if (step > currentStepNum) {
+            const inputs = currentStepDiv.querySelectorAll('input[required], select[required], textarea[required]');
+            let firstInvalid = null;
 
-        // Cek validasi HTML5 sebelum diperbolehkan lanjut
-        let isValid = true;
-        inputs.forEach(input => {
-            // Jika input kosong atau tidak sesuai format, tampilkan pesan error bawaan browser
-            if (!input.checkValidity()) {
-                input.reportValidity();
-                isValid = false;
+            inputs.forEach(input => {
+                if (input.disabled) return;
+                if (!input.checkValidity() && !firstInvalid) {
+                    firstInvalid = input;
+                }
+            });
+
+            if (firstInvalid) {
+                firstInvalid.reportValidity();
+                firstInvalid.focus();
+                return;
             }
-        });
+        }
 
-        // Jika ada yang belum valid, hentikan proses perpindahan step
-        if (!isValid) return;
+        // Jika masuk ke Step 3, perbarui ringkasan Referensi Kerja
+        if (step === 3) {
+            renderReferencesSummary();
+        }
 
         // Jika valid, sembunyikan semua step dan tampilkan step tujuan
         document.querySelectorAll('.step-content').forEach(el => el.classList.add('d-none'));
@@ -324,6 +398,132 @@
 
         // Scroll kembali ke atas halaman agar user melihat dari awal step baru
         window.scrollTo(0, 0);
+    }
+
+    /**
+     * Logika Repeater & Conditional Fields untuk Referensi Kerja
+     */
+    const referencesContainer = document.getElementById('references-container');
+    const referenceTemplate = document.getElementById('reference-item-template');
+    const addReferenceBtn = document.getElementById('add-reference-btn');
+
+    function toggleReferenceFields(card) {
+        const select = card.querySelector('.reference-type-select');
+        const detailWrapper = card.querySelector('.reference-detail-fields');
+        if (!select || !detailWrapper) return;
+
+        const hasSelection = select.value !== '';
+        detailWrapper.classList.toggle('d-none', !hasSelection);
+
+        detailWrapper.querySelectorAll('input, select, textarea').forEach(field => {
+            field.disabled = !hasSelection;
+            field.required = hasSelection;
+        });
+    }
+
+    function reindexReferences() {
+        if (!referencesContainer) return;
+
+        const items = referencesContainer.querySelectorAll('.reference-item');
+        items.forEach((card, index) => {
+            card.dataset.index = index;
+            const numBadge = card.querySelector('.reference-number');
+            if (numBadge) numBadge.textContent = index + 1;
+
+            card.querySelectorAll('[data-field]').forEach(el => {
+                el.name = `references[${index}][${el.dataset.field}]`;
+            });
+
+            const removeBtn = card.querySelector('.btn-remove-reference');
+            if (removeBtn) {
+                removeBtn.classList.toggle('d-none', items.length <= 1);
+            }
+        });
+    }
+
+    function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text ?? '';
+        return div.innerHTML;
+    }
+
+    function renderReferencesSummary() {
+        const summaryEl = document.getElementById('review-references-summary');
+        if (!summaryEl || !referencesContainer) return;
+
+        const items = referencesContainer.querySelectorAll('.reference-item');
+        if (items.length === 0) {
+            summaryEl.innerHTML = '';
+            return;
+        }
+
+        let html = '<div class="border rounded-4 p-3 bg-light"><div class="small fw-bold text-uppercase text-muted mb-2"><i class="fas fa-user-tie me-1 text-primary"></i> Ringkasan Referensi Kerja (' + items.length + ')</div><div class="row g-2">';
+        items.forEach((card, idx) => {
+            const select = card.querySelector('.reference-type-select');
+            const typeText = select && select.selectedIndex > 0 ? select.options[select.selectedIndex].text : '-';
+            const fullName = card.querySelector('[data-field="full_name"]')?.value || '-';
+            const relationship = card.querySelector('[data-field="relationship"]')?.value || '-';
+            const whatsapp = card.querySelector('[data-field="whatsapp_number"]')?.value || '-';
+            const email = card.querySelector('[data-field="email"]')?.value || '-';
+
+            html += `
+                <div class="col-md-6">
+                    <div class="bg-white border rounded-3 p-3 h-100 small">
+                        <div class="fw-bold text-primary mb-1">#${idx + 1} · ${escapeHtml(typeText)}</div>
+                        <div class="fw-bold text-dark">${escapeHtml(fullName)}</div>
+                        <div class="text-muted mb-2">${escapeHtml(relationship)}</div>
+                        <div class="text-secondary"><i class="fab fa-whatsapp text-success me-1"></i> ${escapeHtml(whatsapp)}</div>
+                        <div class="text-secondary"><i class="far fa-envelope text-primary me-1"></i> ${escapeHtml(email)}</div>
+                    </div>
+                </div>
+            `;
+        });
+        html += '</div></div>';
+        summaryEl.innerHTML = html;
+    }
+
+    if (referencesContainer) {
+        referencesContainer.querySelectorAll('.reference-item').forEach(card => {
+            toggleReferenceFields(card);
+        });
+        reindexReferences();
+
+        referencesContainer.addEventListener('change', function(event) {
+            const select = event.target.closest('.reference-type-select');
+            if (!select) return;
+            const card = select.closest('.reference-item');
+            if (card) {
+                toggleReferenceFields(card);
+            }
+        });
+
+        referencesContainer.addEventListener('click', function(event) {
+            const removeBtn = event.target.closest('.btn-remove-reference');
+            if (!removeBtn) return;
+
+            const items = referencesContainer.querySelectorAll('.reference-item');
+            if (items.length <= 1) return;
+
+            const card = removeBtn.closest('.reference-item');
+            if (card) {
+                card.remove();
+                reindexReferences();
+            }
+        });
+    }
+
+    if (addReferenceBtn && referencesContainer && referenceTemplate) {
+        addReferenceBtn.addEventListener('click', function() {
+            const nextIndex = referencesContainer.querySelectorAll('.reference-item').length;
+            const wrapper = document.createElement('div');
+            wrapper.innerHTML = referenceTemplate.innerHTML.replace(/__INDEX__/g, String(nextIndex));
+            const newCard = wrapper.firstElementChild;
+            if (!newCard) return;
+
+            referencesContainer.appendChild(newCard);
+            toggleReferenceFields(newCard);
+            reindexReferences();
+        });
     }
 
     /**

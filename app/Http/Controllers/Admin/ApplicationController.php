@@ -99,6 +99,7 @@ class ApplicationController extends Controller
             'user.seekerProfile.experiences', 
             'user.seekerProfile.educations', 
             'user.seekerProfile.skills',
+            'references.referenceType',
             'kraepelinTest' // Data hasil tes jika ada
         ]);
         

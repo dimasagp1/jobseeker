@@ -367,6 +367,11 @@
                     <i class="fas fa-map-marker-alt"></i> <span>Lokasi Penempatan</span>
                 </a>
             </div>
+            <div class="nav-item">
+                <a href="{{ route('admin.reference-types.index') }}" class="nav-link {{ request()->routeIs('admin.reference-types.*') ? 'active' : '' }}" title="Jenis Referensi Kerja">
+                    <i class="fas fa-address-book"></i> <span>Jenis Referensi</span>
+                </a>
+            </div>
 
             <div class="nav-header">ANALITIK & LAPORAN</div>
 

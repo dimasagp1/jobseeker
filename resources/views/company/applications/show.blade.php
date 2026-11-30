@@ -283,6 +283,8 @@
             @endif
         @endforeach
     </div>
+
+    @include('partials.application-references', ['references' => $application->references])
 </div>
 
                     {{-- TAB 4: WAWANCARA --}}

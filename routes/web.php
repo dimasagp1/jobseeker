@@ -62,9 +62,10 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'verified', 'role:ad
     Route::post('jobs/{job}/approve', [\App\Http\Controllers\Admin\JobController::class, 'approve'])->name('jobs.approve');
     Route::post('jobs/{job}/reject', [\App\Http\Controllers\Admin\JobController::class, 'reject'])->name('jobs.reject');
 
-    // Category & Location Management
+    // Category, Location & Reference Type Management
     Route::resource('categories', \App\Http\Controllers\Admin\CategoryController::class);
     Route::resource('locations', \App\Http\Controllers\Admin\LocationController::class);
+    Route::resource('reference-types', \App\Http\Controllers\Admin\ReferenceTypeController::class)->except(['show']);
 
     // Application Management
     Route::resource('applications', \App\Http\Controllers\Admin\ApplicationController::class);

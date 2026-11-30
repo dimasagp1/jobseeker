@@ -1,0 +1,327 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Company;
+use App\Models\Job;
+use App\Models\JobApplication;
+use App\Models\JobApplicationReference;
+use App\Models\JobCategory;
+use App\Models\JobLocation;
+use App\Models\ReferenceType;
+use App\Models\User;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+class WorkReferenceTest extends TestCase
+{
+    use DatabaseTransactions;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        if (config('database.default') === 'sqlite') {
+            $this->markTestSkipped('Driver pdo_sqlite tidak aktif pada environment ini.');
+        }
+    }
+
+    public function test_admin_can_manage_reference_types_and_non_admin_is_forbidden(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
+        $seeker = User::factory()->create(['role' => 'seeker', 'is_active' => true]);
+        $company = User::factory()->create(['role' => 'company', 'is_active' => true]);
+
+        $this->actingAs($seeker)->get(route('admin.reference-types.index'))->assertForbidden();
+        $this->actingAs($company)->get(route('admin.reference-types.index'))->assertForbidden();
+
+        $this->actingAs($admin)
+            ->get(route('admin.reference-types.index'))
+            ->assertOk()
+            ->assertSee('Atasan Sebelumnya');
+
+        $this->actingAs($admin)
+            ->get(route('admin.reference-types.create'))
+            ->assertOk()
+            ->assertSee('Buat Jenis Referensi Baru');
+
+        $uniqueName = 'Rekan Kerja Test ' . Str::random(5);
+        $this->actingAs($admin)
+            ->post(route('admin.reference-types.store'), [
+                'name' => $uniqueName,
+                'description' => 'Rekan satu tim di perusahaan sebelumnya',
+                'is_active' => '1',
+            ])
+            ->assertRedirect(route('admin.reference-types.index'));
+
+        $created = ReferenceType::where('name', $uniqueName)->firstOrFail();
+        $this->assertTrue($created->is_active);
+
+        $this->actingAs($admin)
+            ->get(route('admin.reference-types.edit', $created))
+            ->assertOk()
+            ->assertSee($uniqueName);
+
+        // Update dengan status unchecked harus menyimpan is_active = false
+        $updatedName = $uniqueName . ' Updated';
+        $this->actingAs($admin)
+            ->put(route('admin.reference-types.update', $created), [
+                'name' => $updatedName,
+                'description' => 'Diperbarui',
+            ])
+            ->assertRedirect(route('admin.reference-types.index'));
+
+        $created->refresh();
+        $this->assertSame($updatedName, $created->name);
+        $this->assertFalse($created->is_active);
+
+        // Hapus yang belum digunakan berhasil
+        $this->actingAs($admin)
+            ->delete(route('admin.reference-types.destroy', $created))
+            ->assertRedirect(route('admin.reference-types.index'));
+
+        $this->assertDatabaseMissing('reference_types', ['id' => $created->id]);
+    }
+
+    public function test_apply_form_renders_only_active_reference_types_and_validates_references(): void
+    {
+        $activeType = ReferenceType::firstOrCreate(
+            ['slug' => 'atasan-sebelumnya'],
+            ['name' => 'Atasan Sebelumnya', 'is_active' => true]
+        );
+        $inactiveType = ReferenceType::create([
+            'name' => 'Jenis Nonaktif ' . Str::random(5),
+            'slug' => 'jenis-nonaktif-' . Str::lower(Str::random(6)),
+            'is_active' => false,
+        ]);
+
+        [$seeker, $job] = $this->createSeekerAndJobFixture();
+
+        $this->actingAs($seeker)
+            ->get(route('seeker.jobs.apply.form', $job))
+            ->assertOk()
+            ->assertSee($activeType->name)
+            ->assertDontSee($inactiveType->name)
+            ->assertSee('Tambah Referensi');
+
+        $basePayload = $this->baseQuestionnairePayload();
+
+        // Gagal jika tanpa referensi
+        $this->actingAs($seeker)
+            ->post(route('seeker.jobs.apply.submit', $job), $basePayload)
+            ->assertSessionHasErrors(['references']);
+
+        // Gagal jika memilih jenis referensi yang tidak aktif
+        $this->actingAs($seeker)
+            ->post(route('seeker.jobs.apply.submit', $job), array_merge($basePayload, [
+                'references' => [[
+                    'reference_type_id' => $inactiveType->id,
+                    'full_name' => 'Budi Santoso',
+                    'relationship' => 'Supervisor',
+                    'whatsapp_number' => '081234567890',
+                    'email' => 'budi@example.com',
+                ]],
+            ]))
+            ->assertSessionHasErrors(['references.0.reference_type_id']);
+
+        // Gagal jika format WA & email tidak valid
+        $this->actingAs($seeker)
+            ->post(route('seeker.jobs.apply.submit', $job), array_merge($basePayload, [
+                'references' => [[
+                    'reference_type_id' => $activeType->id,
+                    'full_name' => 'Budi Santoso',
+                    'relationship' => 'Supervisor',
+                    'whatsapp_number' => '123',
+                    'email' => 'bukan-email',
+                ]],
+            ]))
+            ->assertSessionHasErrors([
+                'references.0.whatsapp_number',
+                'references.0.email',
+            ]);
+    }
+
+    public function test_seeker_can_submit_multiple_work_references_and_admin_company_can_view_them(): void
+    {
+        Mail::fake();
+        Storage::fake('public');
+
+        $atasanType = ReferenceType::firstOrCreate(
+            ['slug' => 'atasan-sebelumnya'],
+            ['name' => 'Atasan Sebelumnya', 'is_active' => true]
+        );
+        $hrType = ReferenceType::create([
+            'name' => 'HRD Sebelumnya ' . Str::random(4),
+            'slug' => 'hrd-sebelumnya-' . Str::lower(Str::random(6)),
+            'is_active' => true,
+        ]);
+
+        [$seeker, $job, $companyUser, $adminUser] = $this->createSeekerAndJobFixture(withReviewers: true);
+
+        $payload = array_merge($this->baseQuestionnairePayload(), [
+            'references' => [
+                [
+                    'reference_type_id' => $atasanType->id,
+                    'full_name' => 'Budi Santoso',
+                    'relationship' => 'Manajer Operasional PT Maju Jaya',
+                    'whatsapp_number' => '0812-3456-7890',
+                    'email' => 'budi.santoso@majujaya.co.id',
+                ],
+                [
+                    'reference_type_id' => $hrType->id,
+                    'full_name' => 'Siti Aminah',
+                    'relationship' => 'HR Manager PT Maju Jaya',
+                    'whatsapp_number' => '+62 813-9999-0000',
+                    'email' => 'siti.aminah@majujaya.co.id',
+                ],
+            ],
+        ]);
+
+        $this->actingAs($seeker)
+            ->post(route('seeker.jobs.apply.submit', $job), $payload)
+            ->assertRedirect(route('seeker.applications.index'));
+
+        $application = JobApplication::where('user_id', $seeker->id)
+            ->where('job_id', $job->id)
+            ->firstOrFail();
+
+        $this->assertCount(2, $application->references);
+        $this->assertDatabaseHas('job_application_references', [
+            'job_application_id' => $application->id,
+            'reference_type_id' => $atasanType->id,
+            'reference_type_name' => $atasanType->name,
+            'full_name' => 'Budi Santoso',
+            'relationship' => 'Manajer Operasional PT Maju Jaya',
+            'whatsapp_number' => '081234567890',
+            'email' => 'budi.santoso@majujaya.co.id',
+        ]);
+        $this->assertDatabaseHas('job_application_references', [
+            'job_application_id' => $application->id,
+            'reference_type_id' => $hrType->id,
+            'reference_type_name' => $hrType->name,
+            'full_name' => 'Siti Aminah',
+            'whatsapp_number' => '+6281399990000',
+            'email' => 'siti.aminah@majujaya.co.id',
+        ]);
+
+        // Pastikan jenis referensi yang sudah dipakai tidak bisa dihapus Admin
+        $this->actingAs($adminUser)
+            ->delete(route('admin.reference-types.destroy', $hrType))
+            ->assertSessionHas('error');
+        $this->assertDatabaseHas('reference_types', ['id' => $hrType->id]);
+
+        // Pastikan Company dan Admin dapat melihat detail referensi + link WhatsApp
+        $this->actingAs($companyUser)
+            ->get(route('company.applications.show', $application))
+            ->assertOk()
+            ->assertSee('Budi Santoso')
+            ->assertSee('Siti Aminah')
+            ->assertSee('https://wa.me/6281234567890')
+            ->assertSee('mailto:budi.santoso@majujaya.co.id');
+
+        $this->actingAs($adminUser)
+            ->get(route('admin.applications.show', $application))
+            ->assertOk()
+            ->assertSee('Budi Santoso')
+            ->assertSee('Siti Aminah')
+            ->assertSee('https://wa.me/6281234567890')
+            ->assertSee('mailto:siti.aminah@majujaya.co.id');
+    }
+
+    public function test_legacy_application_without_references_renders_cleanly_for_admin_and_company(): void
+    {
+        [$seeker, $job, $companyUser, $adminUser] = $this->createSeekerAndJobFixture(withReviewers: true);
+
+        $legacyApplication = JobApplication::create([
+            'job_id' => $job->id,
+            'user_id' => $seeker->id,
+            'cv_path' => 'resumes/legacy-cv.pdf',
+            'answers' => ['q1' => 'Ya', 'q5' => '5000000'],
+            'status' => 'pending',
+        ]);
+
+        $this->actingAs($companyUser)
+            ->get(route('company.applications.show', $legacyApplication))
+            ->assertOk()
+            ->assertSee('Belum ada data referensi kerja yang tercatat pada lamaran ini.');
+
+        $this->actingAs($adminUser)
+            ->get(route('admin.applications.show', $legacyApplication))
+            ->assertOk()
+            ->assertSee('Belum ada data referensi kerja yang tercatat pada lamaran ini.');
+    }
+
+    private function createSeekerAndJobFixture(bool $withReviewers = false): array
+    {
+        $companyUser = User::factory()->create(['role' => 'company', 'is_active' => true]);
+        $company = Company::create([
+            'user_id' => $companyUser->id,
+            'company_name' => 'Test Company ' . Str::random(4),
+            'company_email' => 'hr-' . Str::lower(Str::random(6)) . '@example.com',
+            'is_verified' => true,
+        ]);
+
+        $category = JobCategory::firstOrCreate(
+            ['slug' => 'test-cat-ref'],
+            ['name' => 'Test Category Ref', 'is_active' => true]
+        );
+        $location = JobLocation::firstOrCreate(
+            ['slug' => 'test-loc-ref'],
+            ['name' => 'Test Location Ref', 'is_active' => true]
+        );
+
+        $job = Job::create([
+            'company_id' => $company->id,
+            'category_id' => $category->id,
+            'location_id' => $location->id,
+            'title' => 'Backend Engineer ' . Str::random(4),
+            'slug' => 'backend-engineer-' . Str::lower(Str::random(8)),
+            'description' => 'Deskripsi lowongan test',
+            'status' => 'published',
+            'deadline' => now()->addDays(14),
+        ]);
+
+        $seeker = User::factory()->create([
+            'role' => 'seeker',
+            'is_active' => true,
+            'avatar' => 'avatars/test.png',
+        ]);
+        $seeker->seekerProfile()->create([
+            'summary' => 'Berpengalaman membangun sistem web Laravel.',
+            'resume_path' => 'resumes/test-cv.pdf',
+            'is_public' => true,
+        ]);
+
+        if ($withReviewers) {
+            $adminUser = User::factory()->create(['role' => 'admin', 'is_active' => true]);
+            return [$seeker, $job, $companyUser, $adminUser];
+        }
+
+        return [$seeker, $job];
+    }
+
+    private function baseQuestionnairePayload(): array
+    {
+        return [
+            'use_existing_resume' => '1',
+            'q1' => 'Ya',
+            'q2' => 'Ya',
+            'q3' => 'Ya',
+            'q4' => 'Ya',
+            'q5' => '7000000',
+            'q6' => '8',
+            'q7' => 'Membangun sistem HRIS internal.',
+            'q8' => 'Laravel & MySQL',
+            'q9' => 'Kolaborasi Tim',
+            'q10' => 'Transparan dan kolaboratif',
+            'q11' => 'Menerima dengan terbuka untuk perbaikan.',
+            'q12' => 'Berdiskusi berdasarkan data dan tujuan tim.',
+            'q13' => 'Tertarik dengan visi perusahaan.',
+            'q14' => 'Menjadi Tech Lead.',
+            'q15' => now()->addDays(14)->toDateString(),
+        ];
+    }
+}

@@ -7,12 +7,16 @@ use App\Models\Job;
 use App\Models\JobCategory;
 use App\Models\JobLocation;
 use App\Models\JobApplication;
+use App\Models\JobApplicationReference;
+use App\Models\ReferenceType;
 use App\Mail\ApplicationStatusUpdatedMail;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 
 class JobController extends Controller
 {
@@ -128,7 +132,9 @@ class JobController extends Controller
             return redirect()->route('seeker.jobs.show', $job)->with('error', 'Anda sudah melamar posisi ini.');
         }
 
-        return view('seeker.jobs.apply', compact('job', 'user', 'profile'));
+        $referenceTypes = ReferenceType::active()->orderBy('name')->get();
+
+        return view('seeker.jobs.apply', compact('job', 'user', 'profile', 'referenceTypes'));
     }
 
     /**
@@ -150,13 +156,52 @@ class JobController extends Controller
             return redirect()->route('seeker.jobs.show', $job)->with('error', 'Gagal: Anda memiliki lamaran aktif.');
         }
 
+        // Normalisasi input referensi kerja sebelum validasi (termasuk membersihkan format No WhatsApp)
+        if ($request->has('references') && is_array($request->input('references'))) {
+            $normalizedReferences = collect($request->input('references'))
+                ->map(function ($item) {
+                    if (!is_array($item)) {
+                        return $item;
+                    }
+
+                    return [
+                        'reference_type_id' => $item['reference_type_id'] ?? null,
+                        'full_name' => isset($item['full_name']) ? trim((string) $item['full_name']) : null,
+                        'relationship' => isset($item['relationship']) ? trim((string) $item['relationship']) : null,
+                        'whatsapp_number' => JobApplicationReference::normalizeWhatsappInput($item['whatsapp_number'] ?? ''),
+                        'email' => isset($item['email']) ? trim((string) $item['email']) : null,
+                    ];
+                })
+                ->values()
+                ->all();
+
+            $request->merge(['references' => $normalizedReferences]);
+        }
+
         // 2. Validasi Input
-        $request->validate([
+        $validated = $request->validate([
             'resume'            => 'required_without:use_existing_resume|file|mimes:pdf,doc,docx|max:5120',
             'cover_letter_file' => 'nullable|file|mimes:pdf,doc,docx|max:5120',
             'q1' => 'required', 'q2' => 'required', 'q3' => 'required', 'q4' => 'required', 'q5' => 'required|numeric',
             'q6' => 'required', 'q7' => 'required', 'q8' => 'required', 'q9' => 'required', 'q10' => 'required',
             'q11' => 'required', 'q12' => 'required', 'q13' => 'required', 'q14' => 'required', 'q15' => 'required|date',
+            'references'                     => ['required', 'array', 'min:1'],
+            'references.*.reference_type_id' => ['required', 'integer', Rule::exists('reference_types', 'id')->where('is_active', true)],
+            'references.*.full_name'         => ['required', 'string', 'max:255'],
+            'references.*.relationship'      => ['required', 'string', 'max:255'],
+            'references.*.whatsapp_number'   => ['required', 'string', 'max:30', 'regex:/^(\+[1-9][0-9]{7,14}|(0|62)[0-9]{8,14})$/'],
+            'references.*.email'             => ['required', 'email', 'max:255'],
+        ], [
+            'references.required' => 'Minimal satu data referensi kerja wajib diisi.',
+            'references.min' => 'Minimal satu data referensi kerja wajib diisi.',
+            'references.*.reference_type_id.required' => 'Jenis referensi kerja wajib dipilih.',
+            'references.*.reference_type_id.exists' => 'Jenis referensi kerja yang dipilih tidak valid atau sudah tidak aktif.',
+            'references.*.full_name.required' => 'Nama lengkap referensi kerja wajib diisi.',
+            'references.*.relationship.required' => 'Hubungan dengan referensi kerja wajib diisi.',
+            'references.*.whatsapp_number.required' => 'Nomor WhatsApp referensi kerja wajib diisi.',
+            'references.*.whatsapp_number.regex' => 'Format nomor WhatsApp tidak valid. Gunakan nomor aktif seperti 081234567890 atau +6281234567890.',
+            'references.*.email.required' => 'Email aktif referensi kerja wajib diisi.',
+            'references.*.email.email' => 'Format email aktif referensi kerja tidak valid.',
         ]);
 
         // 3. Handling Files (Resume & Cover Letter)
@@ -176,14 +221,38 @@ class JobController extends Controller
             'q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7', 'q8', 'q9', 'q10', 'q11', 'q12', 'q13', 'q14', 'q15'
         ]);
 
-        // 5. Simpan Data ke Database
-        $application = $user->applications()->create([
-            'job_id'            => $job->id,
-            'cv_path'           => $cvPath,
-            'cover_letter_path' => $clPath,
-            'answers'           => $answers, 
-            'status'            => 'pending'
-        ]);
+        $referenceTypeNames = ReferenceType::whereIn(
+            'id',
+            collect($validated['references'])->pluck('reference_type_id')->unique()
+        )->pluck('name', 'id');
+
+        // 5. Simpan Data Lamaran & Referensi Kerja ke Database
+        $application = DB::transaction(function () use ($user, $job, $cvPath, $clPath, $answers, $validated, $referenceTypeNames) {
+            $application = $user->applications()->create([
+                'job_id'            => $job->id,
+                'cv_path'           => $cvPath,
+                'cover_letter_path' => $clPath,
+                'answers'           => $answers,
+                'status'            => 'pending',
+            ]);
+
+            $referencePayloads = collect($validated['references'])->map(function ($ref) use ($referenceTypeNames) {
+                $typeId = (int) $ref['reference_type_id'];
+
+                return [
+                    'reference_type_id'   => $typeId,
+                    'reference_type_name' => $referenceTypeNames[$typeId] ?? '',
+                    'full_name'           => $ref['full_name'],
+                    'relationship'        => $ref['relationship'],
+                    'whatsapp_number'     => $ref['whatsapp_number'],
+                    'email'               => $ref['email'],
+                ];
+            })->all();
+
+            $application->references()->createMany($referencePayloads);
+
+            return $application;
+        });
 
         // 6. Kirim email pemberitahuan ke kandidat
         try {

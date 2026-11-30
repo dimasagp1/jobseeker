@@ -54,6 +54,7 @@ class ApplicationController extends Controller
             'job',
             'kraepelinTest',
             'psychologicalResults',
+            'references.referenceType',
             'user.seekerProfile.experiences',
             'user.seekerProfile.educations',
             'user.seekerProfile.skills'

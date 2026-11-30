@@ -183,6 +183,11 @@ class JobApplication extends Model
         return $this->hasMany(PsychologicalTestResult::class);
     }
 
+    public function references()
+    {
+        return $this->hasMany(JobApplicationReference::class);
+    }
+
     public function job()
     {
         return $this->belongsTo(Job::class);
