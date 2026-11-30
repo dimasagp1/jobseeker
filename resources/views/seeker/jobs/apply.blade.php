@@ -344,6 +344,19 @@
         background-color: #fcfcfc;
     }
 
+    .form-control.input-custom::placeholder,
+    .input-custom::placeholder {
+        color: #94a3b8;
+        opacity: 0.55;
+        font-weight: 400;
+    }
+
+    [data-bs-theme='dark'] .form-control.input-custom::placeholder,
+    [data-bs-theme='dark'] .input-custom::placeholder {
+        color: #94a3b8;
+        opacity: 0.45;
+    }
+
     .form-label-custom {
         font-size: 0.7rem;
         font-weight: 800;
