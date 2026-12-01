@@ -4,6 +4,8 @@ import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import { Eye, EyeOff } from 'lucide-vue-next';
 import AuthLayout from '@/Layouts/AuthLayout.vue';
 
+defineOptions({ layout: AuthLayout });
+
 const page = usePage();
 const site = computed(() => page.props.siteSettings || {});
 const showPassword = ref(false);
@@ -24,8 +26,7 @@ function submit() {
 
 <template>
     <Head title="Daftar" />
-    <AuthLayout>
-        <div class="space-y-6">
+    <div class="space-y-6">
             <div class="space-y-1">
                 <h2 class="text-xl font-semibold tracking-tight text-zinc-950 dark:text-white">
                     {{ site.register_title || 'Buat akun pelamar' }}
@@ -109,8 +110,7 @@ function submit() {
 
             <p class="border-t border-zinc-200 pt-5 text-center text-xs text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
                 Sudah punya akun?
-                <Link href="/login" class="font-medium text-brand-fg hover:underline">Masuk</Link>
+                <Link href="/login" prefetch class="font-medium text-brand-fg hover:underline">Masuk</Link>
             </p>
         </div>
-    </AuthLayout>
 </template>

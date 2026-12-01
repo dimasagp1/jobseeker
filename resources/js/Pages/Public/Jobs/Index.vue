@@ -4,6 +4,8 @@ import { Head, Link, router } from '@inertiajs/vue3';
 import { Search, MapPin, ArrowUpRight, RotateCcw } from 'lucide-vue-next';
 import PublicLayout from '@/Layouts/PublicLayout.vue';
 
+defineOptions({ layout: PublicLayout });
+
 const props = defineProps({
     jobs: { type: Object, required: true },
     categories: { type: Array, default: () => [] },
@@ -39,8 +41,7 @@ function resetFilters() {
 
 <template>
     <Head title="Lowongan Kerja" />
-    <PublicLayout>
-        <div class="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+    <div class="mx-auto max-w-6xl px-4 py-8 sm:px-6">
             <!-- Header -->
             <div class="mb-6 flex flex-wrap items-baseline justify-between gap-3 border-b border-zinc-200 pb-5 dark:border-zinc-800">
                 <div>
@@ -234,5 +235,4 @@ function resetFilters() {
                 </div>
             </div>
         </div>
-    </PublicLayout>
 </template>

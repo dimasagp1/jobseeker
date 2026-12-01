@@ -121,7 +121,7 @@ function logout() {
                 </button>
             </div>
 
-            <div class="flex-1 space-y-5 overflow-y-auto px-2.5 py-4">
+            <div class="scrollbar-subtle flex-1 space-y-5 overflow-y-auto px-2.5 py-4">
                 <div v-for="group in menuGroups" :key="group.label" class="space-y-0.5">
                     <p
                         v-if="!collapsed"

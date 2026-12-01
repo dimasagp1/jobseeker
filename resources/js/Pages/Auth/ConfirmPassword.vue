@@ -2,13 +2,14 @@
 import { Head, useForm } from '@inertiajs/vue3';
 import AuthLayout from '@/Layouts/AuthLayout.vue';
 
+defineOptions({ layout: AuthLayout });
+
 const form = useForm({ password: '' });
 </script>
 
 <template>
     <Head title="Konfirmasi Sandi" />
-    <AuthLayout>
-        <div class="space-y-5">
+    <div class="space-y-5">
             <div class="space-y-1">
                 <h2 class="text-xl font-semibold tracking-tight text-zinc-950 dark:text-white">Konfirmasi kata sandi</h2>
                 <p class="text-xs text-zinc-500 dark:text-zinc-400">Masukkan kembali kata sandi Anda untuk melanjutkan.</p>
@@ -22,5 +23,4 @@ const form = useForm({ password: '' });
                 <button type="submit" :disabled="form.processing" class="h-10 w-full rounded-md bg-brand text-xs font-semibold text-white hover:bg-brand-hover">Konfirmasi</button>
             </form>
         </div>
-    </AuthLayout>
 </template>

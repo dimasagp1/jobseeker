@@ -19,7 +19,7 @@ const currentUrl = computed(() => page.url);
         <header class="sticky top-0 z-30 border-b border-zinc-200 bg-white/95 backdrop-blur-sm dark:border-zinc-800 dark:bg-zinc-950/95">
             <div class="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
                 <div class="flex items-center gap-7">
-                    <Link href="/" class="flex items-center gap-2.5">
+                    <Link href="/" prefetch class="vt-brand-public flex items-center gap-2.5">
                         <img
                             v-if="site.company_logo_url"
                             :src="site.company_logo_url"
@@ -37,6 +37,7 @@ const currentUrl = computed(() => page.url);
                     <nav class="hidden items-center gap-5 text-[13px] font-medium md:flex">
                         <Link
                             href="/"
+                            prefetch
                             class="transition"
                             :class="currentUrl === '/' ? 'text-zinc-950 dark:text-white' : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'"
                         >
@@ -44,6 +45,7 @@ const currentUrl = computed(() => page.url);
                         </Link>
                         <Link
                             href="/jobs"
+                            prefetch
                             class="transition"
                             :class="currentUrl.startsWith('/job') ? 'text-zinc-950 dark:text-white' : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'"
                         >
@@ -53,27 +55,35 @@ const currentUrl = computed(() => page.url);
                 </div>
 
                 <div class="flex items-center gap-2">
-                    <ThemeSwitcher />
+                    <div class="vt-theme-switcher">
+                        <ThemeSwitcher />
+                    </div>
 
                     <span class="mx-1 hidden h-4 w-px bg-zinc-200 dark:bg-zinc-800 sm:inline-block" />
 
                     <template v-if="user">
-                        <a
+                        <Link
                             href="/dashboard"
+                            prefetch
+                            view-transition
                             class="hidden h-8 items-center rounded-md bg-brand px-3.5 text-xs font-medium text-white transition hover:bg-brand-hover sm:inline-flex"
                         >
                             Dashboard
-                        </a>
+                        </Link>
                     </template>
                     <template v-else>
                         <Link
                             href="/login"
+                            prefetch
+                            view-transition
                             class="hidden h-8 items-center rounded-md px-3 text-xs font-medium text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-900 sm:inline-flex"
                         >
                             Masuk
                         </Link>
                         <Link
                             href="/register"
+                            prefetch
+                            view-transition
                             class="hidden h-8 items-center rounded-md bg-brand px-3.5 text-xs font-medium text-white transition hover:bg-brand-hover sm:inline-flex"
                         >
                             Daftar
@@ -100,11 +110,11 @@ const currentUrl = computed(() => page.url);
                     <Link href="/jobs" @click="mobileMenuOpen = false" class="rounded-md px-2.5 py-2 font-medium text-zinc-800 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-900">Lowongan</Link>
                     <div class="mt-2 flex gap-2 border-t border-zinc-200 pt-3 dark:border-zinc-800">
                         <template v-if="user">
-                            <a href="/dashboard" class="flex-1 rounded-md bg-brand py-2 text-center text-xs font-medium text-white">Dashboard</a>
+                            <Link href="/dashboard" prefetch view-transition @click="mobileMenuOpen = false" class="flex-1 rounded-md bg-brand py-2 text-center text-xs font-medium text-white">Dashboard</Link>
                         </template>
                         <template v-else>
-                            <Link href="/login" class="flex-1 rounded-md border border-zinc-200 py-2 text-center text-xs font-medium dark:border-zinc-800">Masuk</Link>
-                            <Link href="/register" class="flex-1 rounded-md bg-brand py-2 text-center text-xs font-medium text-white">Daftar</Link>
+                            <Link href="/login" prefetch view-transition @click="mobileMenuOpen = false" class="flex-1 rounded-md border border-zinc-200 py-2 text-center text-xs font-medium dark:border-zinc-800">Masuk</Link>
+                            <Link href="/register" prefetch view-transition @click="mobileMenuOpen = false" class="flex-1 rounded-md bg-brand py-2 text-center text-xs font-medium text-white">Daftar</Link>
                         </template>
                     </div>
                 </div>
@@ -112,7 +122,11 @@ const currentUrl = computed(() => page.url);
         </header>
 
         <main class="flex-1">
-            <slot />
+            <Transition name="public-fade" mode="out-in">
+                <div :key="page.component">
+                    <slot />
+                </div>
+            </Transition>
         </main>
 
         <footer class="border-t border-zinc-200 bg-white py-6 dark:border-zinc-800 dark:bg-zinc-950">

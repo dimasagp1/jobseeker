@@ -2,6 +2,8 @@
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import AuthLayout from '@/Layouts/AuthLayout.vue';
 
+defineOptions({ layout: AuthLayout });
+
 defineProps({ status: { type: String, default: null } });
 const form = useForm({ email: '' });
 function submit() { form.post('/forgot-password'); }
@@ -9,8 +11,7 @@ function submit() { form.post('/forgot-password'); }
 
 <template>
     <Head title="Lupa Sandi" />
-    <AuthLayout>
-        <div class="space-y-5">
+    <div class="space-y-5">
             <div class="space-y-1">
                 <h2 class="text-xl font-semibold tracking-tight text-zinc-950 dark:text-white">Reset kata sandi</h2>
                 <p class="text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
@@ -26,7 +27,6 @@ function submit() { form.post('/forgot-password'); }
                 </div>
                 <button type="submit" :disabled="form.processing" class="h-10 w-full rounded-md bg-brand text-xs font-semibold text-white hover:bg-brand-hover disabled:opacity-60">Kirim Tautan Reset</button>
             </form>
-            <p class="text-center text-xs"><Link href="/login" class="font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200">← Kembali ke Masuk</Link></p>
+            <p class="text-center text-xs"><Link href="/login" prefetch class="font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200">← Kembali ke Masuk</Link></p>
         </div>
-    </AuthLayout>
 </template>

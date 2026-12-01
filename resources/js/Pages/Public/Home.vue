@@ -4,6 +4,8 @@ import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { Search, ArrowUpRight, ArrowRight, MapPin } from 'lucide-vue-next';
 import PublicLayout from '@/Layouts/PublicLayout.vue';
 
+defineOptions({ layout: PublicLayout });
+
 const props = defineProps({
     jobs: { type: Object, required: true },
     stats: { type: Object, required: true },
@@ -21,7 +23,7 @@ function searchJobs() {
 
 <template>
     <Head title="Karir" />
-    <PublicLayout>
+    <div>
         <!-- Editorial Header -->
         <section class="border-b border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950">
             <div class="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
@@ -64,7 +66,7 @@ function searchJobs() {
 
                     <!-- Right Hero Media -->
                     <div v-if="site.hero_image_url" class="lg:col-span-5">
-                        <div class="overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-800">
+                        <div class="vt-hero-visual overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-800">
                             <img :src="site.hero_image_url" alt="Tim Kami" class="h-64 w-full object-cover sm:h-80" />
                         </div>
                     </div>
@@ -158,5 +160,5 @@ function searchJobs() {
                 Saat ini belum ada posisi yang dibuka.
             </div>
         </section>
-    </PublicLayout>
+    </div>
 </template>

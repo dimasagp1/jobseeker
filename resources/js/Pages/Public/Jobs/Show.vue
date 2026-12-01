@@ -5,6 +5,8 @@ import { ArrowLeft, Share2, Check } from 'lucide-vue-next';
 import PublicLayout from '@/Layouts/PublicLayout.vue';
 import { useClipboard } from '@/composables/useClipboard';
 
+defineOptions({ layout: PublicLayout });
+
 const props = defineProps({
     job: { type: Object, required: true },
 });
@@ -21,8 +23,7 @@ function copyShareLink() {
 
 <template>
     <Head :title="job.title" />
-    <PublicLayout>
-        <div class="mx-auto max-w-5xl px-4 py-8 sm:px-6">
+    <div class="mx-auto max-w-5xl px-4 py-8 sm:px-6">
             <Link
                 href="/jobs"
                 class="mb-6 inline-flex items-center gap-1.5 text-xs font-medium text-zinc-500 transition hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
@@ -113,12 +114,16 @@ function copyShareLink() {
                         <template v-else>
                             <Link
                                 href="/login"
+                                prefetch
+                                view-transition
                                 class="flex h-10 w-full items-center justify-center rounded-md bg-brand text-xs font-semibold text-white transition hover:bg-brand-hover"
                             >
                                 Masuk untuk Melamar
                             </Link>
                             <Link
                                 href="/register"
+                                prefetch
+                                view-transition
                                 class="flex h-9 w-full items-center justify-center rounded-md border border-zinc-200 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50 dark:border-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-900"
                             >
                                 Buat Akun Pelamar
@@ -148,5 +153,4 @@ function copyShareLink() {
                 </aside>
             </div>
         </div>
-    </PublicLayout>
 </template>
