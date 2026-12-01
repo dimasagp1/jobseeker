@@ -53,10 +53,10 @@ const highlights = [
 </script>
 
 <template>
-    <div class="grid min-h-screen grid-cols-1 lg:grid-cols-12">
-        <!-- Left Architectural Editorial Panel with Admin Uploaded Photo (Persistent, Zero Flicker) -->
+    <div class="grid min-h-screen grid-cols-1 lg:h-screen lg:overflow-hidden lg:grid-cols-12">
+        <!-- Left Architectural Editorial Panel with Admin Uploaded Photo (Locked to Viewport, Zero Scroll) -->
         <div
-            class="vt-hero-visual relative hidden flex-col justify-between overflow-hidden border-r border-zinc-200 bg-zinc-950 bg-subtle-grid p-10 text-white dark:border-zinc-800 lg:col-span-5 lg:flex xl:p-12"
+            class="vt-hero-visual relative hidden flex-col justify-between overflow-hidden border-r border-zinc-200 bg-zinc-950 bg-subtle-grid p-8 text-white dark:border-zinc-800 lg:col-span-5 lg:flex lg:h-screen xl:p-12"
             :style="
                 bannerImageUrl
                     ? {
@@ -68,7 +68,7 @@ const highlights = [
             "
         >
             <!-- Top Brand -->
-            <Link href="/" prefetch view-transition class="vt-brand-desktop relative z-10 inline-flex w-fit items-center gap-3">
+            <Link href="/" prefetch view-transition class="vt-brand-desktop relative z-10 inline-flex w-fit shrink-0 items-center gap-3">
                 <img
                     v-if="site.company_logo_url"
                     :src="site.company_logo_url"
@@ -84,8 +84,8 @@ const highlights = [
             </Link>
 
             <!-- Center Bold Informative Copy -->
-            <div class="relative z-10 my-auto max-w-md space-y-6 py-8">
-                <div class="space-y-3">
+            <div class="relative z-10 my-auto max-w-md space-y-5 py-4">
+                <div class="space-y-2.5">
                     <div class="flex items-center gap-2.5">
                         <span class="h-1 w-10 rounded-full bg-brand" />
                         <span class="text-xs font-bold uppercase tracking-widest text-white/90">
@@ -97,7 +97,7 @@ const highlights = [
                         {{ site.guest_banner_title || 'Rekrutmen terstruktur dalam satu ruang kerja.' }}
                     </h1>
 
-                    <p class="text-base font-semibold leading-relaxed text-zinc-100/95">
+                    <p class="text-sm font-semibold leading-relaxed text-zinc-100/95 xl:text-base">
                         {{
                             site.guest_banner_description ||
                             'Kelola lamaran, berkas CV, psikotes online, dan jadwal seleksi secara langsung dalam satu portal terintegrasi.'
@@ -120,15 +120,15 @@ const highlights = [
             </div>
 
             <!-- Footer -->
-            <div class="relative z-10 flex items-center justify-between border-t border-white/15 pt-4 text-xs font-medium text-zinc-300">
+            <div class="relative z-10 flex shrink-0 items-center justify-between border-t border-white/15 pt-4 text-xs font-medium text-zinc-300">
                 <span>&copy; {{ new Date().getFullYear() }} {{ site.company_name || 'HerbaTech' }}</span>
                 <Link href="/jobs" prefetch view-transition class="font-bold text-white underline-offset-4 hover:underline">Lihat Lowongan &rarr;</Link>
             </div>
         </div>
 
-        <!-- Right Clean Form Column -->
-        <div class="flex flex-col bg-white px-5 py-6 dark:bg-zinc-950 sm:px-10 lg:col-span-7">
-            <div class="flex items-center justify-between gap-3">
+        <!-- Right Clean Form Column (Fixed Header + Independently Scrollable Form Body) -->
+        <div class="flex min-h-screen flex-col bg-white dark:bg-zinc-950 lg:col-span-7 lg:h-screen lg:min-h-0 lg:overflow-hidden">
+            <header class="sticky top-0 z-20 flex shrink-0 items-center justify-between gap-3 border-b border-zinc-200/70 bg-white/95 px-5 py-4 backdrop-blur-sm dark:border-zinc-800/70 dark:bg-zinc-950/95 sm:px-10">
                 <Link href="/" prefetch view-transition class="vt-brand-mobile flex items-center gap-2.5 lg:hidden">
                     <img
                         v-if="site.company_logo_url"
@@ -155,44 +155,46 @@ const highlights = [
                 <div class="vt-theme-switcher ml-auto">
                     <ThemeSwitcher />
                 </div>
-            </div>
+            </header>
 
-            <div class="mx-auto my-auto w-full max-w-sm py-8">
-                <!-- Seamless Segmented Switcher for Login / Register -->
-                <div
-                    v-if="isLoginOrRegister"
-                    class="relative mb-7 grid grid-cols-2 rounded-lg border border-zinc-200/80 bg-zinc-100/90 p-1 dark:border-zinc-800 dark:bg-zinc-900"
-                >
-                    <span
-                        aria-hidden="true"
-                        class="pointer-events-none absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-md bg-white shadow-sm ring-1 ring-zinc-200/70 transition-transform duration-200 ease-out dark:bg-zinc-800 dark:ring-zinc-700/70"
-                        :class="isRegister ? 'translate-x-full' : 'translate-x-0'"
-                    />
-                    <Link
-                        href="/login"
-                        prefetch
-                        class="relative z-10 py-1.5 text-center text-xs font-semibold transition-colors duration-200"
-                        :class="!isRegister ? 'text-zinc-950 dark:text-white' : 'text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200'"
+            <div class="scrollbar-subtle flex flex-1 overflow-y-auto px-5 py-6 sm:px-10">
+                <div class="mx-auto my-auto w-full max-w-sm py-4">
+                    <!-- Seamless Segmented Switcher for Login / Register -->
+                    <div
+                        v-if="isLoginOrRegister"
+                        class="relative mb-7 grid grid-cols-2 rounded-lg border border-zinc-200/80 bg-zinc-100/90 p-1 dark:border-zinc-800 dark:bg-zinc-900"
                     >
-                        Masuk Akun
-                    </Link>
-                    <Link
-                        href="/register"
-                        prefetch
-                        class="relative z-10 py-1.5 text-center text-xs font-semibold transition-colors duration-200"
-                        :class="isRegister ? 'text-zinc-950 dark:text-white' : 'text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200'"
-                    >
-                        Daftar Akun
-                    </Link>
-                </div>
+                        <span
+                            aria-hidden="true"
+                            class="pointer-events-none absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-md bg-white shadow-sm ring-1 ring-zinc-200/70 transition-transform duration-200 ease-out dark:bg-zinc-800 dark:ring-zinc-700/70"
+                            :class="isRegister ? 'translate-x-full' : 'translate-x-0'"
+                        />
+                        <Link
+                            href="/login"
+                            prefetch
+                            class="relative z-10 py-1.5 text-center text-xs font-semibold transition-colors duration-200"
+                            :class="!isRegister ? 'text-zinc-950 dark:text-white' : 'text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200'"
+                        >
+                            Masuk Akun
+                        </Link>
+                        <Link
+                            href="/register"
+                            prefetch
+                            class="relative z-10 py-1.5 text-center text-xs font-semibold transition-colors duration-200"
+                            :class="isRegister ? 'text-zinc-950 dark:text-white' : 'text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200'"
+                        >
+                            Daftar Akun
+                        </Link>
+                    </div>
 
-                <!-- Directional Form Transition -->
-                <div class="overflow-x-clip">
-                    <Transition :name="transitionName" mode="out-in">
-                        <div :key="page.component">
-                            <slot />
-                        </div>
-                    </Transition>
+                    <!-- Directional Form Transition -->
+                    <div class="overflow-x-clip">
+                        <Transition :name="transitionName" mode="out-in">
+                            <div :key="page.component">
+                                <slot />
+                            </div>
+                        </Transition>
+                    </div>
                 </div>
             </div>
         </div>
