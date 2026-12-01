@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Seeker;
 
 use App\Http\Controllers\Controller;
 use App\Models\JobApplication;
+use App\Services\ApplicationQuestionnaireFormatter;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Schema;
 use Inertia\Inertia;
@@ -25,6 +26,7 @@ class ApplicationController extends Controller
                 'location_name' => $app->job?->location?->name ?? '-',
                 'status' => $app->status,
                 'status_label' => $app->status_label ?? ucfirst(str_replace('_', ' ', (string) $app->status)),
+                'questionnaire' => ApplicationQuestionnaireFormatter::summarize($app->answers),
                 'created_formatted' => $app->created_at?->translatedFormat('d M Y'),
                 'created_human' => $app->created_at?->diffForHumans(),
             ]);
@@ -96,14 +98,14 @@ class ApplicationController extends Controller
                 'location_name' => $application->job?->location?->name ?? '-',
                 'show_assessments' => in_array($application->status, ['test_invited', 'test_in_progress', 'test_completed'], true),
                 'assessments' => $assessments,
-                'references' => $application->relationLoaded('references') ? $application->references->map(fn ($r) => [
-                    'id' => $r->id,
-                    'type' => $r->referenceType?->name ?? $r->reference_type_name ?? 'Referensi',
-                    'name' => $r->full_name ?? $r->name,
-                    'relationship' => $r->relationship ?? '-',
-                    'phone' => $r->whatsapp_number ?? $r->phone ?? '-',
-                    'email' => $r->email ?? '-',
-                ]) : [],
+                'cv_url' => $application->cv_path ? asset('storage/' . $application->cv_path) : null,
+                'cv_filename' => $application->cv_path ? basename($application->cv_path) : null,
+                'cover_letter_url' => $application->cover_letter_path ? asset('storage/' . $application->cover_letter_path) : null,
+                'cover_letter_filename' => $application->cover_letter_path ? basename($application->cover_letter_path) : null,
+                'questionnaire' => ApplicationQuestionnaireFormatter::format($application->answers),
+                'references' => $application->relationLoaded('references')
+                    ? ApplicationQuestionnaireFormatter::formatReferences($application->references)
+                    : [],
             ],
         ]);
     }

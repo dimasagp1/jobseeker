@@ -5,15 +5,16 @@ namespace Tests\Feature;
 use App\Models\Company;
 use App\Models\Job;
 use App\Models\JobApplication;
-use App\Models\JobApplicationReference;
 use App\Models\JobCategory;
 use App\Models\JobLocation;
 use App\Models\ReferenceType;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class WorkReferenceTest extends TestCase
@@ -32,21 +33,20 @@ class WorkReferenceTest extends TestCase
     public function test_admin_can_manage_reference_types_and_non_admin_is_forbidden(): void
     {
         $admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
+        $superadmin = User::factory()->create(['role' => 'superadmin', 'is_active' => true]);
         $seeker = User::factory()->create(['role' => 'seeker', 'is_active' => true]);
-        $company = User::factory()->create(['role' => 'company', 'is_active' => true]);
 
         $this->actingAs($seeker)->get(route('admin.reference-types.index'))->assertForbidden();
-        $this->actingAs($company)->get(route('admin.reference-types.index'))->assertForbidden();
+
+        $this->actingAs($superadmin)
+            ->get(route('admin.reference-types.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('Admin/Master/CrudIndex'));
 
         $this->actingAs($admin)
             ->get(route('admin.reference-types.index'))
             ->assertOk()
-            ->assertSee('Atasan Sebelumnya');
-
-        $this->actingAs($admin)
-            ->get(route('admin.reference-types.create'))
-            ->assertOk()
-            ->assertSee('Buat Jenis Referensi Baru');
+            ->assertInertia(fn (Assert $page) => $page->component('Admin/Master/CrudIndex'));
 
         $uniqueName = 'Rekan Kerja Test ' . Str::random(5);
         $this->actingAs($admin)
@@ -60,17 +60,12 @@ class WorkReferenceTest extends TestCase
         $created = ReferenceType::where('name', $uniqueName)->firstOrFail();
         $this->assertTrue($created->is_active);
 
-        $this->actingAs($admin)
-            ->get(route('admin.reference-types.edit', $created))
-            ->assertOk()
-            ->assertSee($uniqueName);
-
-        // Update dengan status unchecked harus menyimpan is_active = false
         $updatedName = $uniqueName . ' Updated';
         $this->actingAs($admin)
             ->put(route('admin.reference-types.update', $created), [
                 'name' => $updatedName,
                 'description' => 'Diperbarui',
+                'is_active' => false,
             ])
             ->assertRedirect(route('admin.reference-types.index'));
 
@@ -78,7 +73,6 @@ class WorkReferenceTest extends TestCase
         $this->assertSame($updatedName, $created->name);
         $this->assertFalse($created->is_active);
 
-        // Hapus yang belum digunakan berhasil
         $this->actingAs($admin)
             ->delete(route('admin.reference-types.destroy', $created))
             ->assertRedirect(route('admin.reference-types.index'));
@@ -103,9 +97,13 @@ class WorkReferenceTest extends TestCase
         $this->actingAs($seeker)
             ->get(route('seeker.jobs.apply.form', $job))
             ->assertOk()
-            ->assertSee($activeType->name)
-            ->assertDontSee($inactiveType->name)
-            ->assertSee('Tambah Referensi');
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Seeker/Jobs/Apply')
+                ->where('referenceTypes', function ($types) use ($activeType, $inactiveType) {
+                    $ids = collect($types)->pluck('id')->all();
+                    return in_array($activeType->id, $ids, true) && !in_array($inactiveType->id, $ids, true);
+                })
+            );
 
         $basePayload = $this->baseQuestionnairePayload();
 
@@ -144,7 +142,7 @@ class WorkReferenceTest extends TestCase
             ]);
     }
 
-    public function test_seeker_can_submit_multiple_work_references_and_admin_company_can_view_them(): void
+    public function test_seeker_questionnaire_references_and_cover_letter_appear_for_admin_and_seeker(): void
     {
         Mail::fake();
         Storage::fake('public');
@@ -159,9 +157,10 @@ class WorkReferenceTest extends TestCase
             'is_active' => true,
         ]);
 
-        [$seeker, $job, $companyUser, $adminUser] = $this->createSeekerAndJobFixture(withReviewers: true);
+        [$seeker, $job, $adminUser] = $this->createSeekerAndJobFixture(withAdmin: true);
 
         $payload = array_merge($this->baseQuestionnairePayload(), [
+            'cover_letter_file' => UploadedFile::fake()->create('surat-lamaran.pdf', 120, 'application/pdf'),
             'references' => [
                 [
                     'reference_type_id' => $atasanType->id,
@@ -189,22 +188,13 @@ class WorkReferenceTest extends TestCase
             ->firstOrFail();
 
         $this->assertCount(2, $application->references);
+        $this->assertNotNull($application->cover_letter_path);
         $this->assertDatabaseHas('job_application_references', [
             'job_application_id' => $application->id,
             'reference_type_id' => $atasanType->id,
             'reference_type_name' => $atasanType->name,
             'full_name' => 'Budi Santoso',
-            'relationship' => 'Manajer Operasional PT Maju Jaya',
             'whatsapp_number' => '081234567890',
-            'email' => 'budi.santoso@majujaya.co.id',
-        ]);
-        $this->assertDatabaseHas('job_application_references', [
-            'job_application_id' => $application->id,
-            'reference_type_id' => $hrType->id,
-            'reference_type_name' => $hrType->name,
-            'full_name' => 'Siti Aminah',
-            'whatsapp_number' => '+6281399990000',
-            'email' => 'siti.aminah@majujaya.co.id',
         ]);
 
         // Pastikan jenis referensi yang sudah dipakai tidak bisa dihapus Admin
@@ -213,27 +203,62 @@ class WorkReferenceTest extends TestCase
             ->assertSessionHas('error');
         $this->assertDatabaseHas('reference_types', ['id' => $hrType->id]);
 
-        // Pastikan Company dan Admin dapat melihat detail referensi + link WhatsApp
-        $this->actingAs($companyUser)
-            ->get(route('company.applications.show', $application))
+        // Cek indikator kuesioner & jumlah referensi pada Admin Index
+        $this->actingAs($adminUser)
+            ->get(route('admin.applications.index', ['job_id' => $job->id]))
             ->assertOk()
-            ->assertSee('Budi Santoso')
-            ->assertSee('Siti Aminah')
-            ->assertSee('https://wa.me/6281234567890')
-            ->assertSee('mailto:budi.santoso@majujaya.co.id');
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Admin/Applications/Index')
+                ->where('applications.data.0.id', $application->id)
+                ->where('applications.data.0.questionnaire.has_answers', true)
+                ->where('applications.data.0.questionnaire.answered', 15)
+                ->where('applications.data.0.questionnaire.total', 15)
+                ->where('applications.data.0.questionnaire.is_complete', true)
+                ->where('applications.data.0.references_count', 2)
+            );
 
+        // Cek detail kuesioner, referensi (WA + Email), dan file surat lamaran pada Admin Show
         $this->actingAs($adminUser)
             ->get(route('admin.applications.show', $application))
             ->assertOk()
-            ->assertSee('Budi Santoso')
-            ->assertSee('Siti Aminah')
-            ->assertSee('https://wa.me/6281234567890')
-            ->assertSee('mailto:siti.aminah@majujaya.co.id');
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Admin/Applications/Show')
+                ->where('application.has_cover_letter_file', true)
+                ->where('application.cover_letter_is_pdf', true)
+                ->where('application.questionnaire.has_answers', true)
+                ->where('application.questionnaire.answered', 15)
+                ->where('application.questionnaire.is_complete', true)
+                ->where('application.questionnaire.readiness.4.display', 'Rp 7.000.000')
+                ->where('application.questionnaire.readiness.5.display', '8 / 10')
+                ->where('application.questionnaire.essays.0.display', 'Membangun sistem HRIS internal.')
+                ->has('application.references', 2)
+                ->where('application.references.0.full_name', 'Budi Santoso')
+                ->where('application.references.0.type', 'Atasan Sebelumnya')
+                ->where('application.references.0.relationship', 'Manajer Operasional PT Maju Jaya')
+                ->where('application.references.0.whatsapp_number', '081234567890')
+                ->where('application.references.0.whatsapp_url', 'https://wa.me/6281234567890')
+                ->where('application.references.0.email', 'budi.santoso@majujaya.co.id')
+                ->where('application.references.1.full_name', 'Siti Aminah')
+                ->where('application.references.1.whatsapp_url', 'https://wa.me/6281399990000')
+            );
+
+        // Cek detail kuesioner & referensi pada Seeker Show
+        $this->actingAs($seeker)
+            ->get(route('seeker.applications.show', $application))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Seeker/Applications/Show')
+                ->where('application.questionnaire.has_answers', true)
+                ->where('application.questionnaire.answered', 15)
+                ->has('application.references', 2)
+                ->where('application.references.0.full_name', 'Budi Santoso')
+                ->where('application.references.0.whatsapp_number', '081234567890')
+            );
     }
 
-    public function test_legacy_application_without_references_renders_cleanly_for_admin_and_company(): void
+    public function test_legacy_application_with_partial_or_empty_questionnaire_renders_cleanly(): void
     {
-        [$seeker, $job, $companyUser, $adminUser] = $this->createSeekerAndJobFixture(withReviewers: true);
+        [$seeker, $job, $adminUser] = $this->createSeekerAndJobFixture(withAdmin: true);
 
         $legacyApplication = JobApplication::create([
             'job_id' => $job->id,
@@ -243,22 +268,41 @@ class WorkReferenceTest extends TestCase
             'status' => 'pending',
         ]);
 
-        $this->actingAs($companyUser)
-            ->get(route('company.applications.show', $legacyApplication))
-            ->assertOk()
-            ->assertSee('Belum ada data referensi kerja yang tercatat pada lamaran ini.');
-
         $this->actingAs($adminUser)
             ->get(route('admin.applications.show', $legacyApplication))
             ->assertOk()
-            ->assertSee('Belum ada data referensi kerja yang tercatat pada lamaran ini.');
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Admin/Applications/Show')
+                ->where('application.questionnaire.has_answers', true)
+                ->where('application.questionnaire.answered', 2)
+                ->where('application.questionnaire.is_complete', false)
+                ->where('application.questionnaire.readiness.4.display', 'Rp 5.000.000')
+                ->has('application.references', 0)
+            );
+
+        $emptyApplication = JobApplication::create([
+            'job_id' => $job->id,
+            'user_id' => User::factory()->create(['role' => 'seeker', 'is_active' => true])->id,
+            'cv_path' => 'resumes/empty-cv.pdf',
+            'answers' => null,
+            'status' => 'pending',
+        ]);
+
+        $this->actingAs($adminUser)
+            ->get(route('admin.applications.show', $emptyApplication))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Admin/Applications/Show')
+                ->where('application.questionnaire.has_answers', false)
+                ->where('application.questionnaire.answered', 0)
+            );
     }
 
-    private function createSeekerAndJobFixture(bool $withReviewers = false): array
+    private function createSeekerAndJobFixture(bool $withAdmin = false): array
     {
-        $companyUser = User::factory()->create(['role' => 'company', 'is_active' => true]);
+        $owner = User::factory()->create(['role' => 'superadmin', 'is_active' => true]);
         $company = Company::create([
-            'user_id' => $companyUser->id,
+            'user_id' => $owner->id,
             'company_name' => 'Test Company ' . Str::random(4),
             'company_email' => 'hr-' . Str::lower(Str::random(6)) . '@example.com',
             'is_verified' => true,
@@ -295,9 +339,9 @@ class WorkReferenceTest extends TestCase
             'is_public' => true,
         ]);
 
-        if ($withReviewers) {
+        if ($withAdmin) {
             $adminUser = User::factory()->create(['role' => 'admin', 'is_active' => true]);
-            return [$seeker, $job, $companyUser, $adminUser];
+            return [$seeker, $job, $adminUser];
         }
 
         return [$seeker, $job];

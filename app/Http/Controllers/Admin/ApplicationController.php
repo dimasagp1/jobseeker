@@ -7,6 +7,7 @@ use App\Mail\ApplicationStatusUpdatedMail;
 use App\Models\Job;
 use App\Models\JobApplication;
 use App\Models\User;
+use App\Services\ApplicationQuestionnaireFormatter;
 use App\Services\PsychologicalReportFormatter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -36,6 +37,9 @@ class ApplicationController extends Controller
         }
 
         $query = JobApplication::with($relations);
+        if (Schema::hasTable('job_application_references')) {
+            $query->withCount('references');
+        }
 
         if ($request->filled('job_id')) {
             $query->where('job_id', $request->job_id);
@@ -72,6 +76,8 @@ class ApplicationController extends Controller
                     'status' => $app->status,
                     'status_label' => $app->status_label ?? ucfirst(str_replace('_', ' ', (string) $app->status)),
                     'has_cv' => (bool) $app->cv_path,
+                    'questionnaire' => ApplicationQuestionnaireFormatter::summarize($app->answers),
+                    'references_count' => (int) ($app->references_count ?? 0),
                     'tests' => [
                         'kra' => (bool) $hasKraepelin,
                         'disc' => (bool) $hasDisc,
@@ -149,15 +155,60 @@ class ApplicationController extends Controller
             ? $application->kraepelinTest
             : null;
 
+        $profile = $application->user?->seekerProfile;
+        $experiences = $profile?->experiences
+            ? $profile->experiences->map(fn ($exp) => [
+                'id' => $exp->id,
+                'job_title' => $exp->job_title,
+                'company_name' => $exp->company_name,
+                'location' => $exp->location,
+                'period' => trim(
+                    ($exp->start_date?->translatedFormat('M Y') ?? '-')
+                    . ' – '
+                    . ($exp->end_date ? $exp->end_date->translatedFormat('M Y') : 'Sekarang')
+                ),
+                'description' => $exp->description,
+            ])->values()->all()
+            : [];
+
+        $educations = $profile?->educations
+            ? $profile->educations->map(fn ($edu) => [
+                'id' => $edu->id,
+                'institution' => $edu->institution,
+                'degree' => $edu->degree,
+                'field_of_study' => $edu->field_of_study,
+                'period' => trim(
+                    ($edu->start_date?->format('Y') ?? '-')
+                    . ' – '
+                    . ($edu->end_date ? $edu->end_date->format('Y') : 'Sekarang')
+                ),
+            ])->values()->all()
+            : [];
+
+        $skills = ($profile && $profile->relationLoaded('skills'))
+            ? $profile->getRelation('skills')->map(fn ($skill) => [
+                'id' => $skill->id,
+                'skill_name' => $skill->skill_name,
+                'proficiency_level' => $skill->proficiency_level,
+            ])->values()->all()
+            : [];
+
         return Inertia::render('Admin/Applications/Show', [
             'application' => [
                 'id' => $application->id,
                 'status' => $application->status,
                 'status_label' => $application->status_label ?? ucfirst(str_replace('_', ' ', (string) $application->status)),
                 'cover_letter' => $application->cover_letter,
+                'has_cover_letter_file' => (bool) $application->cover_letter_path,
+                'cover_letter_url' => $application->cover_letter_path ? asset('storage/' . $application->cover_letter_path) : null,
+                'cover_letter_filename' => $application->cover_letter_path ? basename($application->cover_letter_path) : null,
+                'cover_letter_is_pdf' => $application->cover_letter_path ? str_ends_with(strtolower($application->cover_letter_path), '.pdf') : false,
+                'download_cover_letter_url' => $application->cover_letter_path ? route('admin.applications.download-cover-letter', $application->id) : null,
                 'notes' => $application->notes,
                 'has_cv' => (bool) $application->cv_path,
                 'cv_url' => $application->cv_path ? asset('storage/' . $application->cv_path) : null,
+                'cv_filename' => $application->cv_path ? basename($application->cv_path) : null,
+                'cv_is_pdf' => $application->cv_path ? str_ends_with(strtolower($application->cv_path), '.pdf') : false,
                 'created_formatted' => $application->created_at?->translatedFormat('d M Y, H:i'),
                 'job' => [
                     'id' => $application->job?->id,
@@ -168,24 +219,18 @@ class ApplicationController extends Controller
                     'name' => $application->user?->name ?? 'Kandidat',
                     'email' => $application->user?->email ?? '-',
                     'avatar_url' => $application->user?->avatar ? asset('storage/' . $application->user->avatar) : null,
-                    'phone' => $application->user?->seekerProfile?->phone ?? '-',
-                    'city' => $application->user?->seekerProfile?->city ?? '-',
-                    'education_level' => $application->user?->seekerProfile?->education_level ?? '-',
-                    'experiences' => $application->user?->seekerProfile?->experiences ?? [],
-                    'educations' => $application->user?->seekerProfile?->educations ?? [],
-                    'skills' => $application->user?->seekerProfile?->relationLoaded('skills')
-                        ? $application->user->seekerProfile->getRelation('skills')
-                        : [],
+                    'phone' => $profile?->phone ?? '-',
+                    'city' => $profile?->city ?? '-',
+                    'education_level' => $profile?->education_level ?? '-',
+                    'summary' => $profile?->summary ?: ($profile?->bio ?: null),
+                    'experiences' => $experiences,
+                    'educations' => $educations,
+                    'skills' => $skills,
                 ],
-                'references' => $application->relationLoaded('references') ? $application->references->map(fn ($r) => [
-                    'id' => $r->id,
-                    'type' => $r->referenceType?->name ?? 'Referensi',
-                    'name' => $r->name,
-                    'company' => $r->company,
-                    'position' => $r->position,
-                    'phone' => $r->phone,
-                    'email' => $r->email,
-                ]) : [],
+                'questionnaire' => ApplicationQuestionnaireFormatter::format($application->answers),
+                'references' => $application->relationLoaded('references')
+                    ? ApplicationQuestionnaireFormatter::formatReferences($application->references)
+                    : [],
                 'psychological' => [
                     'kraepelin' => PsychologicalReportFormatter::formatKraepelin($kraepelin, $application),
                     'disc' => PsychologicalReportFormatter::formatDisc($disc, $application),
@@ -233,6 +278,9 @@ class ApplicationController extends Controller
         if ($application->cv_path && Storage::disk('public')->exists($application->cv_path)) {
             Storage::disk('public')->delete($application->cv_path);
         }
+        if ($application->cover_letter_path && Storage::disk('public')->exists($application->cover_letter_path)) {
+            Storage::disk('public')->delete($application->cover_letter_path);
+        }
 
         if (Schema::hasTable('kraepelin_tests') && $application->kraepelinTest) {
             $application->kraepelinTest->delete();
@@ -272,5 +320,14 @@ class ApplicationController extends Controller
         }
 
         return Storage::disk('public')->download($application->cv_path);
+    }
+
+    public function downloadCoverLetter(JobApplication $application)
+    {
+        if (!$application->cover_letter_path || !Storage::disk('public')->exists($application->cover_letter_path)) {
+            return back()->with('error', 'Maaf, file surat lamaran tidak ditemukan di server.');
+        }
+
+        return Storage::disk('public')->download($application->cover_letter_path);
     }
 }

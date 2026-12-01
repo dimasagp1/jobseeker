@@ -38,7 +38,13 @@ const statusTone = (status) => {
                         </Link>
                         <p class="mt-0.5 text-zinc-500">{{ app.company_name }} · {{ app.location_name }} · Dikirim {{ app.created_formatted }}</p>
                     </div>
-                    <div class="flex items-center gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span
+                            v-if="app.questionnaire?.has_answers"
+                            class="rounded border border-zinc-200 bg-zinc-50 px-2 py-0.5 text-[11px] font-medium tabular-nums text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300"
+                        >
+                            Kuesioner {{ app.questionnaire.answered }}/{{ app.questionnaire.total }}
+                        </span>
                         <span class="rounded border px-2 py-0.5 text-[11px] font-medium" :class="statusTone(app.status)">{{ app.status_label }}</span>
                         <Link :href="`/seeker/applications/${app.id}`" class="inline-flex h-8 items-center gap-1 rounded-md border border-zinc-200 px-3 font-medium hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900">
                             <span>Detail</span>

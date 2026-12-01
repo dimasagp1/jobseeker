@@ -1,7 +1,7 @@
 <script setup>
 import { ref } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
-import { Search, Eye, Trash2 } from 'lucide-vue-next';
+import { Search, Eye, Trash2, ClipboardCheck, ClipboardList } from 'lucide-vue-next';
 import WorkspaceLayout from '@/Layouts/WorkspaceLayout.vue';
 import UserAvatar from '@/Components/UserAvatar.vue';
 
@@ -103,6 +103,7 @@ const kanbanCols = [
                         <tr>
                             <th class="px-4 py-2.5">Kandidat</th>
                             <th class="px-4 py-2.5">Posisi</th>
+                            <th class="px-4 py-2.5">Kuesioner</th>
                             <th class="px-4 py-2.5">Psikotes</th>
                             <th class="px-4 py-2.5">Status</th>
                             <th class="px-4 py-2.5">Tanggal</th>
@@ -121,6 +122,29 @@ const kanbanCols = [
                                 </div>
                             </td>
                             <td class="px-4 py-3 font-medium text-zinc-700 dark:text-zinc-300">{{ app.job_title }}</td>
+                            <td class="px-4 py-3">
+                                <div class="flex flex-col items-start gap-1">
+                                    <Link
+                                        :href="`/admin/applications/${app.id}?tab=questionnaire`"
+                                        class="inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-semibold transition hover:opacity-85"
+                                        :class="app.questionnaire?.is_complete
+                                            ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-300'
+                                            : app.questionnaire?.has_answers
+                                                ? 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950/60 dark:text-amber-300'
+                                                : 'border-zinc-200 bg-zinc-50 text-zinc-400 dark:border-zinc-800 dark:bg-zinc-900'"
+                                        :title="app.questionnaire?.has_answers ? 'Buka jawaban kuesioner pelamar' : 'Belum ada data kuesioner'"
+                                    >
+                                        <ClipboardCheck v-if="app.questionnaire?.has_answers" class="h-3 w-3" />
+                                        <ClipboardList v-else class="h-3 w-3" />
+                                        <span class="tabular-nums">
+                                            {{ app.questionnaire?.has_answers ? `${app.questionnaire.answered}/${app.questionnaire.total}` : 'Kosong' }}
+                                        </span>
+                                    </Link>
+                                    <span v-if="app.references_count > 0" class="text-[10px] text-zinc-500">
+                                        {{ app.references_count }} referensi
+                                    </span>
+                                </div>
+                            </td>
                             <td class="px-4 py-3">
                                 <div class="flex gap-1">
                                     <span
@@ -151,7 +175,7 @@ const kanbanCols = [
                             </td>
                         </tr>
                         <tr v-if="!applications.data?.length">
-                            <td colspan="6" class="px-4 py-10 text-center text-zinc-500">Belum ada data lamaran.</td>
+                            <td colspan="7" class="px-4 py-10 text-center text-zinc-500">Belum ada data lamaran.</td>
                         </tr>
                     </tbody>
                 </table>
@@ -182,6 +206,21 @@ const kanbanCols = [
                                 <p class="truncate font-semibold text-zinc-900 dark:text-zinc-100">{{ app.candidate_name }}</p>
                                 <p class="truncate text-[11px] text-zinc-500">{{ app.job_title }}</p>
                             </div>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span
+                                class="inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-semibold"
+                                :class="app.questionnaire?.is_complete
+                                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-300'
+                                    : app.questionnaire?.has_answers
+                                        ? 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950/60 dark:text-amber-300'
+                                        : 'border-zinc-200 text-zinc-400 dark:border-zinc-800'"
+                            >
+                                Kuesioner {{ app.questionnaire?.has_answers ? `${app.questionnaire.answered}/${app.questionnaire.total}` : '0' }}
+                            </span>
+                            <span v-if="app.references_count > 0" class="rounded border border-zinc-200 px-1.5 py-0.5 text-[10px] text-zinc-500 dark:border-zinc-800">
+                                {{ app.references_count }} ref
+                            </span>
                         </div>
                         <p class="text-[11px] font-medium text-brand-fg">Buka review →</p>
                     </Link>

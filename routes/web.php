@@ -65,6 +65,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'verified', 'role:su
     Route::resource('applications', \App\Http\Controllers\Admin\ApplicationController::class);
     Route::post('applications/{application}/status', [\App\Http\Controllers\Admin\ApplicationController::class, 'updateStatus'])->name('applications.update-status');
     Route::get('applications/{application}/download-cv', [\App\Http\Controllers\Admin\ApplicationController::class, 'downloadCv'])->name('applications.download-cv');
+    Route::get('applications/{application}/download-cover-letter', [\App\Http\Controllers\Admin\ApplicationController::class, 'downloadCoverLetter'])->name('applications.download-cover-letter');
 
     // Export PDF Hasil Psikotes (DomPDF Blade)
     Route::get('applications/{application}/kraepelin-pdf', [KraepelinController::class, 'exportPdf'])->name('applications.kraepelin-pdf');
