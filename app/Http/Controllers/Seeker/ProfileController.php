@@ -6,28 +6,33 @@ use App\Http\Controllers\Controller;
 use App\Models\SeekerProfile;
 use App\Models\Experience;
 use App\Models\Education;
+use App\Models\Skill;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class ProfileController extends Controller
 {
-    public function edit()
+    private const SKILL_LEVEL_LABELS = [
+        'beginner' => 'Pemula',
+        'intermediate' => 'Menengah',
+        'advanced' => 'Mahir',
+        'expert' => 'Ahli',
+    ];
+
+    public function edit(): Response
     {
         $user = Auth::user();
 
-        // Menggunakan firstOrCreate untuk memastikan hanya ada 1 profil
-        $profile = SeekerProfile::firstOrCreate(
-            ['user_id' => $user->id],
-            ['is_public' => true]
-        );
+        $profile = $this->resolveProfile($user);
 
-        // Load relasi agar tidak ada N+1 query
         $profile->load(['experiences', 'educations', 'skills']);
 
         $isLocked = $user->applications()->where('status', 'pending')->exists();
 
-        // Hitung kelengkapan profil
         $points = 0;
         $totalPoints = 5;
 
@@ -37,15 +42,59 @@ class ProfileController extends Controller
         if ($profile->experiences->count() > 0 || $profile->educations->count() > 0) $points++;
         if ($profile->resume_path) $points++;
 
-        $completeness = ($points / $totalPoints) * 100;
+        $completeness = (int) round(($points / $totalPoints) * 100);
 
-        return view('seeker.profile.edit', compact('user', 'profile', 'isLocked', 'completeness'));
+        $genderLabel = match ($profile->gender) {
+            'male' => 'Laki-laki',
+            'female' => 'Perempuan',
+            default => '',
+        };
+
+        return Inertia::render('Seeker/Profile/Edit', [
+            'profileData' => [
+                'name' => $user->name,
+                'email' => $user->email,
+                'avatar_url' => $user->avatar ? asset('storage/' . $user->avatar) : null,
+                'phone' => $profile->phone ?? '',
+                'home_location_details' => $profile->home_location_details ?? '',
+                'date_of_birth' => $profile->birth_date ? \Carbon\Carbon::parse($profile->birth_date)->format('Y-m-d') : '',
+                'gender' => $genderLabel,
+                'linkedin_url' => $profile->linkedin_url ?? '',
+                'expected_salary' => $profile->expected_salary ?? '',
+                'about' => $profile->summary ?? '',
+                'resume_filename' => $profile->resume_filename ?? ($profile->resume_path ? basename($profile->resume_path) : null),
+                'resume_url' => $profile->resume_path ? asset('storage/' . $profile->resume_path) : null,
+                'experiences' => $profile->experiences->map(fn ($e) => [
+                    'id' => $e->id,
+                    'job_title' => $e->job_title,
+                    'company_name' => $e->company_name,
+                    'start_date' => $e->start_date,
+                    'end_date' => $e->end_date,
+                    'description' => $e->description,
+                ]),
+                'educations' => $profile->educations->map(fn ($ed) => [
+                    'id' => $ed->id,
+                    'institution' => $ed->institution,
+                    'degree' => $ed->degree,
+                    'field_of_study' => $ed->field_of_study,
+                    'start_date' => $ed->start_date,
+                    'end_date' => $ed->end_date,
+                ]),
+                'skills' => ($profile->relationLoaded('skills') ? $profile->getRelation('skills') : $profile->skills()->get())->map(fn ($s) => [
+                    'id' => $s->id,
+                    'name' => $s->skill_name ?? $s->name,
+                    'level' => self::SKILL_LEVEL_LABELS[$s->proficiency_level] ?? ($s->proficiency_level ?? $s->level),
+                ])->values(),
+            ],
+            'isLocked' => $isLocked,
+            'completeness' => $completeness,
+        ]);
     }
 
     public function update(Request $request)
     {
         $user = Auth::user();
-        $profile = $user->seekerProfile;
+        $profile = $this->resolveProfile($user);
 
         if ($user->applications()->where('status', 'pending')->exists()) {
             return redirect()->back()->with('error', 'Profil dikunci karena Anda memiliki lamaran aktif.');
@@ -53,7 +102,7 @@ class ProfileController extends Controller
 
         $request->validate([
             'name'                  => 'nullable|string|max:255',
-            'avatar'                => 'nullable|image|mimes:jpeg,png,jpg|max:2048',
+            'avatar'                => 'nullable|image|mimes:jpeg,png,jpg,webp|max:4096',
             'phone'                 => 'nullable|string|max:20',
             'home_location_details' => 'nullable|string|max:255',
             'date_of_birth'         => 'nullable|date',
@@ -124,13 +173,32 @@ class ProfileController extends Controller
 
     public function storeSkill(Request $request)
     {
-        $request->validate([
+        $validated = $request->validate([
             'name' => 'required|string|max:255',
-            'level' => 'required|string',
+            'level' => 'required|string|max:100',
         ]);
 
-        Auth::user()->seekerProfile->skills()->create($request->all());
+        $proficiencyLevel = $this->normalizeSkillLevel($validated['level']);
+        if ($proficiencyLevel === null) {
+            throw ValidationException::withMessages([
+                'level' => 'Tingkat keahlian harus Pemula, Menengah, Mahir, atau Ahli.',
+            ]);
+        }
+
+        $profile = $this->resolveProfile(Auth::user());
+        $profile->skills()->create([
+            'skill_name' => $validated['name'],
+            'proficiency_level' => $proficiencyLevel,
+        ]);
+
         return back()->with('success', 'Keahlian berhasil ditambahkan!');
+    }
+
+    public function destroySkill(Skill $skill)
+    {
+        $this->authorizeOwner($skill->seeker_profile_id);
+        $skill->delete();
+        return back()->with('success', 'Keahlian berhasil dihapus.');
     }
 
     public function storeExperience(Request $request)
@@ -143,7 +211,7 @@ class ProfileController extends Controller
             'description' => 'nullable|string',
         ]);
 
-        Auth::user()->seekerProfile->experiences()->create($validated);
+        $this->resolveProfile(Auth::user())->experiences()->create($validated);
         return back()->with('success', 'Riwayat karier berhasil ditambahkan!');
     }
 
@@ -157,7 +225,7 @@ class ProfileController extends Controller
             'end_date' => 'nullable|date|after_or_equal:start_date',
         ]);
 
-        Auth::user()->seekerProfile->educations()->create($validated);
+        $this->resolveProfile(Auth::user())->educations()->create($validated);
         return back()->with('success', 'Riwayat pendidikan berhasil ditambahkan!');
     }
 
@@ -175,10 +243,30 @@ class ProfileController extends Controller
         return back()->with('success', 'Riwayat pendidikan berhasil dihapus.');
     }
 
+    private function resolveProfile($user): SeekerProfile
+    {
+        return SeekerProfile::firstOrCreate(
+            ['user_id' => $user->id],
+            ['is_public' => true]
+        );
+    }
+
+    private function normalizeSkillLevel(string $level): ?string
+    {
+        $normalized = strtolower(trim($level));
+        $aliases = array_flip(array_map('strtolower', self::SKILL_LEVEL_LABELS));
+
+        if (array_key_exists($normalized, self::SKILL_LEVEL_LABELS)) {
+            return $normalized;
+        }
+
+        return $aliases[$normalized] ?? null;
+    }
+
     // Helper method untuk cek kepemilikan data
     private function authorizeOwner($profileId)
     {
-        if ($profileId !== Auth::user()->seekerProfile->id) {
+        if ($profileId !== $this->resolveProfile(Auth::user())->id) {
             abort(403, 'Aksi tidak diizinkan.');
         }
     }

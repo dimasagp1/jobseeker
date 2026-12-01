@@ -4,19 +4,22 @@ namespace App\Http\Controllers\Seeker;
 
 use App\Http\Controllers\Controller;
 use App\Models\Job;
-use App\Models\JobApplication;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class DashboardController extends Controller
 {
-    public function index()
+    public function index(): Response
     {
         $user = Auth::user();
         $profile = $user->seekerProfile;
+        if ($profile) {
+            $profile->loadMissing(['experiences', 'educations']);
+        }
 
         $recentApplications = $user->applications()
-            ->with(['job.company'])
+            ->with(['job.company', 'job.location'])
             ->latest()
             ->take(5)
             ->get();
@@ -25,7 +28,6 @@ class DashboardController extends Controller
             ->whereIn('status', ['test_invited', 'test_in_progress'])
             ->first();
 
-        // 1. Logika perhitungan skor (Pastikan sinkron dengan halaman edit)
         $profileScore = 0;
         if ($user->avatar) $profileScore += 25;
         if ($profile?->summary) $profileScore += 25;
@@ -34,35 +36,47 @@ class DashboardController extends Controller
             $profileScore += 25;
         }
 
-        // 2. Definisikan data dashboard
-        $data = [
-            'totalApplications' => $user->applications()->count(),
-            'pendingApplications' => $user->applications()->where('status', 'pending')->count(),
-            'shortlistedApplications' => $user->applications()
-                ->whereIn('status', ['shortlisted', 'test_invited', 'test_in_progress'])
-                ->count(),
-            'acceptedApplications' => $user->applications()->where('status', 'accepted')->count(),
-            'recentApplications' => $user->applications()
-                ->with(['job.company'])
-                ->latest()
-                ->take(5)
-                ->get(),
-            'savedJobs' => $user->savedJobs()->count(),
-            'profileScore' => $profileScore, // Masukkan score ke sini
-        ];
-
-        // 3. Ambil lowongan unggulan (Pastikan relasi company & location ada)
-        $featuredJobs = Job::with(['company', 'location'])
+        $featuredJobs = Job::with(['company', 'location', 'category'])
             ->published()
             ->where('is_featured', true)
             ->latest()
-            ->take(3)
-            ->get();
+            ->take(4)
+            ->get()
+            ->map(fn (Job $job) => [
+                'id' => $job->id,
+                'title' => $job->title,
+                'location_name' => $job->location?->name ?? ($job->is_remote ? 'Remote' : '-'),
+                'category_name' => $job->category?->name ?? 'Umum',
+                'salary_formatted' => $job->salary_formatted ?? 'Kompetitif',
+                'work_setting' => $job->work_setting ?? 'on_site',
+            ]);
 
-        // 4. Perbaikan return view (Gunakan titik '.' untuk folder)
-        // Jika file Anda berada di resources/views/seeker/dashboard.blade.php gunakan 'seeker.dashboard'
-        // Jika file Anda berada di resources/views/seeker/dashboard/index.blade.php gunakan 'seeker.dashboard.index'
-
-        return view('seeker.dashboard.index', compact('data', 'featuredJobs'));
+        return Inertia::render('Seeker/Dashboard', [
+            'metrics' => [
+                'totalApplications' => $user->applications()->count(),
+                'pendingApplications' => $user->applications()->where('status', 'pending')->count(),
+                'shortlistedApplications' => $user->applications()
+                    ->whereIn('status', ['shortlisted', 'test_invited', 'test_in_progress', 'interview'])
+                    ->count(),
+                'acceptedApplications' => $user->applications()->where('status', 'accepted')->count(),
+                'savedJobs' => $user->savedJobs()->count(),
+                'profileScore' => $profileScore,
+            ],
+            'testInvitation' => $testInvitation ? [
+                'id' => $testInvitation->id,
+                'status' => $testInvitation->status,
+                'job_title' => $testInvitation->job?->title ?? 'Posisi Terkait',
+            ] : null,
+            'recentApplications' => $recentApplications->map(fn ($app) => [
+                'id' => $app->id,
+                'job_title' => $app->job?->title ?? 'Lowongan Dihapus',
+                'location' => $app->job?->location?->name ?? '-',
+                'status' => $app->status,
+                'status_label' => $app->status_label ?? ucfirst(str_replace('_', ' ', (string) $app->status)),
+                'created_formatted' => $app->created_at?->translatedFormat('d M Y'),
+                'created_human' => $app->created_at?->diffForHumans(),
+            ]),
+            'featuredJobs' => $featuredJobs,
+        ]);
     }
 }

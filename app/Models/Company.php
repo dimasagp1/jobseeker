@@ -42,6 +42,8 @@ class Company extends Model
         'founded_date',
         'pdf_header_title',
         'pdf_header_subtitle',
+        'theme_palette',
+        'default_theme_mode',
         'is_verified',
         'is_active',
     ];

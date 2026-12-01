@@ -3,127 +3,219 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\JobApplication;
-use App\Models\Job;
-use App\Models\User;
 use App\Mail\ApplicationStatusUpdatedMail;
+use App\Models\Job;
+use App\Models\JobApplication;
+use App\Models\User;
+use App\Services\PsychologicalReportFormatter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Facades\DB;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class ApplicationController extends Controller
 {
-    /**
-     * Master status yang diizinkan dalam sistem.
-     * Termasuk status untuk integrasi Tes Kraepelin.
-     */
-    protected $allowedStatuses = 'pending,reviewed,shortlisted,test_invited,test_in_progress,test_completed,interview,rejected,accepted';
+    protected string $allowedStatuses = 'pending,reviewed,shortlisted,test_invited,test_in_progress,test_completed,interview,rejected,accepted';
 
-    public function index(Request $request)
+    public function index(Request $request): Response
     {
-        $jobs = Job::withTrashed()->latest()->get();
+        $jobs = Job::withTrashed()->latest()->get(['id', 'title']);
 
-        $query = JobApplication::with([
-            'job' => function($q) { $q->withTrashed(); },
-            'job.company', 
+        $relations = [
+            'job' => fn ($q) => $q->withTrashed(),
             'user',
-            'kraepelinTest',
-            'psychologicalResults'
-        ]);
+        ];
+        if (Schema::hasTable('kraepelin_tests')) {
+            $relations[] = 'kraepelinTest';
+        }
+        if (Schema::hasTable('psychological_test_results')) {
+            $relations[] = 'psychologicalResults';
+        }
+
+        $query = JobApplication::with($relations);
 
         if ($request->filled('job_id')) {
             $query->where('job_id', $request->job_id);
         }
 
+        if ($request->filled('status')) {
+            $query->where('status', $request->status);
+        }
+
         if ($request->filled('search')) {
             $search = $request->search;
-            $query->where(function($q) use ($search) {
-                $q->whereHas('user', function($userQuery) use ($search) {
-                    $userQuery->where('name', 'like', "%{$search}%");
-                })->orWhereHas('job', function($jobQuery) use ($search) {
-                    $jobQuery->where('title', 'like', "%{$search}%");
-                });
+            $query->where(function ($q) use ($search) {
+                $q->whereHas('user', fn ($uq) => $uq->where('name', 'like', "%{$search}%")->orWhere('email', 'like', "%{$search}%"))
+                    ->orWhereHas('job', fn ($jq) => $jq->where('title', 'like', "%{$search}%"));
             });
         }
 
-        $applications = $query->latest()->paginate(15)->appends($request->query());
-            
-        return view('admin.applications.index', compact('applications', 'jobs'));
+        $applications = $query->latest()
+            ->paginate(15)
+            ->withQueryString()
+            ->through(function (JobApplication $app) {
+                $psy = $app->relationLoaded('psychologicalResults') ? $app->psychologicalResults : collect();
+                $hasKraepelin = $app->relationLoaded('kraepelinTest') && $app->kraepelinTest && $app->kraepelinTest->completed_at;
+                $hasDisc = $psy->contains(fn ($r) => strtolower(trim($r->test_type)) === 'disc' && strtolower(trim($r->status)) === 'completed');
+                $hasMsdt = $psy->contains(fn ($r) => strtolower(trim($r->test_type)) === 'msdt' && strtolower(trim($r->status)) === 'completed');
+                $hasPapi = $psy->contains(fn ($r) => strtolower(trim($r->test_type)) === 'papi' && strtolower(trim($r->status)) === 'completed');
+
+                return [
+                    'id' => $app->id,
+                    'candidate_name' => $app->user?->name ?? 'Kandidat',
+                    'candidate_email' => $app->user?->email ?? '-',
+                    'candidate_avatar_url' => $app->user?->avatar ? asset('storage/' . $app->user->avatar) : null,
+                    'job_title' => $app->job?->title ?? 'Lowongan Dihapus',
+                    'status' => $app->status,
+                    'status_label' => $app->status_label ?? ucfirst(str_replace('_', ' ', (string) $app->status)),
+                    'has_cv' => (bool) $app->cv_path,
+                    'tests' => [
+                        'kra' => (bool) $hasKraepelin,
+                        'disc' => (bool) $hasDisc,
+                        'msdt' => (bool) $hasMsdt,
+                        'papi' => (bool) $hasPapi,
+                    ],
+                    'created_formatted' => $app->created_at?->translatedFormat('d M Y'),
+                ];
+            });
+
+        return Inertia::render('Admin/Applications/Index', [
+            'applications' => $applications,
+            'jobs' => $jobs,
+            'filters' => $request->only(['job_id', 'status', 'search']),
+        ]);
     }
 
     public function create()
     {
-        // Hanya ambil lowongan yang aktif
-        $jobs = Job::with('company')->where('status', 'published')->latest()->get();
-        // Hanya ambil user dengan role seeker
-        $users = User::where('role', 'seeker')->orderBy('name')->get();
-        
-        return view('admin.applications.create', compact('jobs', 'users'));
+        return redirect()->route('admin.applications.index');
     }
 
     public function store(Request $request)
     {
         $request->validate([
-            'job_id'       => 'required|exists:jobs,id',
-            'user_id'      => 'required|exists:users,id',
-            'cv_path'      => 'required|file|mimes:pdf,doc,docx|max:2048',
+            'job_id' => 'required|exists:jobs,id',
+            'user_id' => 'required|exists:users,id',
+            'cv_path' => 'required|file|mimes:pdf,doc,docx|max:2048',
             'cover_letter' => 'nullable|string',
         ]);
 
-        // Proteksi data ganda
         if (JobApplication::where('job_id', $request->job_id)->where('user_id', $request->user_id)->exists()) {
-             return back()->withInput()->with('error', 'Kandidat ini sudah terdaftar melamar pada lowongan tersebut.');
+            return back()->withInput()->with('error', 'Kandidat ini sudah terdaftar melamar pada lowongan tersebut.');
         }
 
         $path = $request->file('cv_path')->store('resumes', 'public');
 
         JobApplication::create([
-            'job_id'       => $request->job_id,
-            'user_id'      => $request->user_id,
-            'cv_path'      => $path,
+            'job_id' => $request->job_id,
+            'user_id' => $request->user_id,
+            'cv_path' => $path,
             'cover_letter' => $request->cover_letter,
-            'status'       => 'pending',
+            'status' => 'pending',
         ]);
 
-        return redirect()->route('admin.applications.index')->with('success', 'Lamaran berhasil ditambahkan secara manual.');
+        return redirect()->route('admin.applications.index')->with('success', 'Lamaran berhasil ditambahkan.');
     }
-    
-    public function show(JobApplication $application)
+
+    public function show(JobApplication $application): Response
     {
-        // Memuat seluruh data pendukung untuk review mendalam oleh Admin
-        $application->load([
-            'job' => function($q) { $q->withTrashed(); },
-            'job.company', 
-            'user.seekerProfile.experiences', 
-            'user.seekerProfile.educations', 
+        $relations = [
+            'job' => fn ($q) => $q->withTrashed(),
+            'job.location',
+            'user.seekerProfile.experiences',
+            'user.seekerProfile.educations',
             'user.seekerProfile.skills',
-            'references.referenceType',
-            'kraepelinTest' // Data hasil tes jika ada
+        ];
+        if (Schema::hasTable('job_application_references')) {
+            $relations[] = 'references.referenceType';
+        }
+        if (Schema::hasTable('kraepelin_tests')) {
+            $relations[] = 'kraepelinTest';
+        }
+        if (Schema::hasTable('psychological_test_results')) {
+            $relations[] = 'psychologicalResults';
+        }
+
+        $application->load($relations);
+
+        $psy = $application->relationLoaded('psychologicalResults') ? $application->psychologicalResults : collect();
+        $disc = $psy->first(fn ($r) => strtolower(trim($r->test_type)) === 'disc' && strtolower(trim($r->status)) === 'completed');
+        $msdt = $psy->first(fn ($r) => strtolower(trim($r->test_type)) === 'msdt' && strtolower(trim($r->status)) === 'completed');
+        $papi = $psy->first(fn ($r) => strtolower(trim($r->test_type)) === 'papi' && strtolower(trim($r->status)) === 'completed');
+        $kraepelin = $application->relationLoaded('kraepelinTest') && $application->kraepelinTest?->completed_at
+            ? $application->kraepelinTest
+            : null;
+
+        return Inertia::render('Admin/Applications/Show', [
+            'application' => [
+                'id' => $application->id,
+                'status' => $application->status,
+                'status_label' => $application->status_label ?? ucfirst(str_replace('_', ' ', (string) $application->status)),
+                'cover_letter' => $application->cover_letter,
+                'notes' => $application->notes,
+                'has_cv' => (bool) $application->cv_path,
+                'cv_url' => $application->cv_path ? asset('storage/' . $application->cv_path) : null,
+                'created_formatted' => $application->created_at?->translatedFormat('d M Y, H:i'),
+                'job' => [
+                    'id' => $application->job?->id,
+                    'title' => $application->job?->title ?? 'Lowongan Dihapus',
+                    'location' => $application->job?->location?->name ?? '-',
+                ],
+                'candidate' => [
+                    'name' => $application->user?->name ?? 'Kandidat',
+                    'email' => $application->user?->email ?? '-',
+                    'avatar_url' => $application->user?->avatar ? asset('storage/' . $application->user->avatar) : null,
+                    'phone' => $application->user?->seekerProfile?->phone ?? '-',
+                    'city' => $application->user?->seekerProfile?->city ?? '-',
+                    'education_level' => $application->user?->seekerProfile?->education_level ?? '-',
+                    'experiences' => $application->user?->seekerProfile?->experiences ?? [],
+                    'educations' => $application->user?->seekerProfile?->educations ?? [],
+                    'skills' => $application->user?->seekerProfile?->relationLoaded('skills')
+                        ? $application->user->seekerProfile->getRelation('skills')
+                        : [],
+                ],
+                'references' => $application->relationLoaded('references') ? $application->references->map(fn ($r) => [
+                    'id' => $r->id,
+                    'type' => $r->referenceType?->name ?? 'Referensi',
+                    'name' => $r->name,
+                    'company' => $r->company,
+                    'position' => $r->position,
+                    'phone' => $r->phone,
+                    'email' => $r->email,
+                ]) : [],
+                'psychological' => [
+                    'kraepelin' => PsychologicalReportFormatter::formatKraepelin($kraepelin, $application),
+                    'disc' => PsychologicalReportFormatter::formatDisc($disc, $application),
+                    'msdt' => PsychologicalReportFormatter::formatMsdt($msdt, $application),
+                    'papi' => PsychologicalReportFormatter::formatPapi($papi, $application),
+                    'all_pdf_url' => route('admin.applications.all-psychological-pdf', $application->id),
+                    'all_preview_url' => route('admin.applications.all-psychological-pdf', ['application' => $application->id, 'preview' => 1]),
+                ],
+                'download_cv_url' => route('admin.applications.download-cv', $application->id),
+            ],
         ]);
-        
-        return view('admin.applications.show', compact('application'));
     }
 
     public function edit(JobApplication $application)
     {
-        $application->load(['user', 'job' => function($q) { $q->withTrashed(); }]);
-        return view('admin.applications.edit', compact('application'));
+        return redirect()->route('admin.applications.show', $application->id);
     }
 
     public function update(Request $request, JobApplication $application)
     {
         $request->validate([
-            'status'       => 'required|in:' . $this->allowedStatuses,
+            'status' => 'required|in:' . $this->allowedStatuses,
             'cover_letter' => 'nullable|string',
-            'notes'        => 'nullable|string',
+            'notes' => 'nullable|string',
         ]);
 
         $application->update([
-            'status'       => $request->status,
-            'cover_letter' => $request->cover_letter,
-            'notes'        => $request->notes,
+            'status' => $request->status,
+            'cover_letter' => $request->input('cover_letter', $application->cover_letter),
+            'notes' => $request->notes,
         ]);
 
         try {
@@ -133,35 +225,35 @@ class ApplicationController extends Controller
             Log::warning('Gagal mengirim email status lamaran admin: ' . $e->getMessage());
         }
 
-        return redirect()->route('admin.applications.index')->with('success', 'Informasi lamaran telah diperbarui.');
+        return back()->with('success', 'Status dan catatan lamaran berhasil diperbarui.');
     }
 
     public function destroy(JobApplication $application)
     {
-        // Hapus file fisik agar tidak memenuhi storage
         if ($application->cv_path && Storage::disk('public')->exists($application->cv_path)) {
             Storage::disk('public')->delete($application->cv_path);
         }
-        
-        // Hapus data tes Kraepelin terkait jika ada
-        if ($application->kraepelinTest) {
+
+        if (Schema::hasTable('kraepelin_tests') && $application->kraepelinTest) {
             $application->kraepelinTest->delete();
         }
-        
+
         $application->delete();
-        return redirect()->route('admin.applications.index')->with('success', 'Data lamaran dan berkas terkait telah dihapus.');
+        return redirect()->route('admin.applications.index')->with('success', 'Data lamaran berhasil dihapus.');
     }
 
-    /**
-     * Quick Action: Update status lamaran tanpa masuk ke halaman edit.
-     */
     public function updateStatus(Request $request, JobApplication $application)
     {
         $request->validate([
             'status' => 'required|in:' . $this->allowedStatuses,
+            'notes' => 'nullable|string',
         ]);
 
-        $application->update(['status' => $request->status]);
+        $updateData = ['status' => $request->status];
+        if ($request->has('notes')) {
+            $updateData['notes'] = $request->notes;
+        }
+        $application->update($updateData);
 
         try {
             $application->load(['user', 'job.company']);
@@ -170,24 +262,9 @@ class ApplicationController extends Controller
             Log::warning('Gagal mengirim email update status admin: ' . $e->getMessage());
         }
 
-        $statusText = match($request->status) {
-            'pending'          => 'Menunggu',
-            'reviewed'         => 'Ditinjau',
-            'shortlisted'      => 'Terpilih',
-            'test_invited'     => 'Diundang Tes Kraepelin',
-            'test_in_progress' => 'Sedang Mengerjakan Tes',
-            'interview'        => 'Wawancara',
-            'accepted'         => 'Diterima',
-            'rejected'         => 'Ditolak',
-            default            => ucfirst($request->status)
-        };
-
-        return back()->with('success', 'Status lamaran berhasil diubah menjadi: ' . $statusText);
+        return back()->with('success', 'Status lamaran berhasil diperbarui.');
     }
 
-    /**
-     * Mengunduh file CV dengan aman.
-     */
     public function downloadCv(JobApplication $application)
     {
         if (!$application->cv_path || !Storage::disk('public')->exists($application->cv_path)) {

@@ -9,6 +9,7 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Inertia\Inertia;
 
 class ReportController extends Controller
 {
@@ -61,7 +62,9 @@ class ReportController extends Controller
             return Pdf::loadHTML($html)->download('Laporan_Lowongan_Pekerjaan_HerbaTech.pdf');
         }
 
-        return view('admin.reports.jobs', compact('stats'));
+        return Inertia::render('Admin/Reports/Jobs', [
+            'stats' => $stats,
+        ]);
     }
 
     public function applications(Request $request)
@@ -118,7 +121,9 @@ class ReportController extends Controller
             return Pdf::loadHTML($html)->download('Laporan_Lamaran_HerbaTech.pdf');
         }
 
-        return view('admin.reports.applications', compact('stats'));
+        return Inertia::render('Admin/Reports/Applications', [
+            'stats' => $stats,
+        ]);
     }
 
     public function users(Request $request)
@@ -126,7 +131,9 @@ class ReportController extends Controller
         $stats = [
             'total' => User::count(),
             'seekers' => User::where('role', 'seeker')->count(),
-            'companies' => User::where('role', 'company')->count(),
+            'admins' => User::where('role', 'admin')->count(),
+            'superadmins' => User::where('role', 'superadmin')->count(),
+            'companies' => User::whereIn('role', ['superadmin', 'admin'])->count(),
             'new_this_month' => User::whereMonth('created_at', now()->month)->count(),
         ];
 
@@ -165,6 +172,8 @@ class ReportController extends Controller
             return Pdf::loadHTML($html)->download('Laporan_Pengguna_Sistem_HerbaTech.pdf');
         }
 
-        return view('admin.reports.users', compact('stats'));
+        return Inertia::render('Admin/Reports/Users', [
+            'stats' => $stats,
+        ]);
     }
 }

@@ -5,34 +5,56 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\ReferenceType;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class ReferenceTypeController extends Controller
 {
-    /**
-     * Menampilkan daftar master jenis referensi kerja.
-     */
-    public function index()
+    public function index(Request $request): Response
     {
-        $referenceTypes = ReferenceType::withCount('references')->latest()->paginate(10);
-        return view('admin.reference-types.index', compact('referenceTypes'));
+        $items = [
+            'data' => [],
+            'links' => [],
+        ];
+
+        if (Schema::hasTable('reference_types')) {
+            $query = ReferenceType::withCount('references');
+            if ($request->filled('search')) {
+                $query->where('name', 'like', '%' . $request->search . '%');
+            }
+
+            $items = $query->latest()->paginate(12)->withQueryString()->through(fn ($rt) => [
+                'id' => $rt->id,
+                'name' => $rt->name,
+                'slug' => $rt->slug,
+                'description' => $rt->description,
+                'is_active' => (bool) $rt->is_active,
+                'usage_count' => $rt->references_count ?? 0,
+            ]);
+        }
+
+        return Inertia::render('Admin/Master/CrudIndex', [
+            'title' => 'Jenis Referensi Kerja',
+            'subtitle' => 'Master kategori referensi pelamar (akses Admin HR & Superadmin).',
+            'endpoint' => '/admin/reference-types',
+            'usageLabel' => 'Referensi',
+            'hasDescription' => true,
+            'items' => $items,
+            'filters' => $request->only(['search']),
+        ]);
     }
 
-    /**
-     * Menampilkan form tambah jenis referensi baru.
-     */
     public function create()
     {
-        return view('admin.reference-types.create');
+        return redirect()->route('admin.reference-types.index');
     }
 
-    /**
-     * Menyimpan jenis referensi baru ke database.
-     */
     public function store(Request $request)
     {
         $validated = $this->validatePayload($request);
         $validated['slug'] = ReferenceType::generateUniqueSlug($validated['name']);
-        $validated['is_active'] = $request->boolean('is_active');
+        $validated['is_active'] = $request->boolean('is_active', true);
 
         ReferenceType::create($validated);
 
@@ -40,17 +62,11 @@ class ReferenceTypeController extends Controller
             ->with('success', 'Jenis referensi berhasil ditambahkan.');
     }
 
-    /**
-     * Menampilkan form ubah jenis referensi.
-     */
     public function edit(ReferenceType $referenceType)
     {
-        return view('admin.reference-types.edit', compact('referenceType'));
+        return redirect()->route('admin.reference-types.index');
     }
 
-    /**
-     * Memperbarui data jenis referensi.
-     */
     public function update(Request $request, ReferenceType $referenceType)
     {
         $validated = $this->validatePayload($request, $referenceType->id);
@@ -59,7 +75,7 @@ class ReferenceTypeController extends Controller
             $validated['slug'] = ReferenceType::generateUniqueSlug($validated['name'], $referenceType->id);
         }
 
-        $validated['is_active'] = $request->boolean('is_active');
+        $validated['is_active'] = $request->boolean('is_active', true);
 
         $referenceType->update($validated);
 
@@ -67,13 +83,10 @@ class ReferenceTypeController extends Controller
             ->with('success', 'Jenis referensi berhasil diperbarui.');
     }
 
-    /**
-     * Menghapus jenis referensi jika belum pernah digunakan oleh pelamar.
-     */
     public function destroy(ReferenceType $referenceType)
     {
         if ($referenceType->references()->exists()) {
-            return back()->with('error', 'Jenis referensi tidak dapat dihapus karena sudah digunakan pada data lamaran. Nonaktifkan statusnya jika tidak ingin ditampilkan lagi.');
+            return back()->with('error', 'Jenis referensi tidak dapat dihapus karena sudah digunakan pada data lamaran.');
         }
 
         $referenceType->delete();
@@ -82,9 +95,6 @@ class ReferenceTypeController extends Controller
             ->with('success', 'Jenis referensi berhasil dihapus.');
     }
 
-    /**
-     * Memvalidasi input master jenis referensi.
-     */
     private function validatePayload(Request $request, ?int $ignoreId = null): array
     {
         $uniqueRule = 'unique:reference_types,name' . ($ignoreId ? ',' . $ignoreId : '');
@@ -98,4 +108,3 @@ class ReferenceTypeController extends Controller
         ]);
     }
 }
-

@@ -11,16 +11,18 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('certificates', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('seeker_profile_id')->constrained()->onDelete('cascade');
-            $table->string('name');
-            $table->string('issuer');
-            $table->date('issued_date');
-            $table->text('description')->nullable();
-            $table->string('file_path')->nullable();
-            $table->timestamps();
-        });
+        if (!Schema::hasTable('certificates')) {
+            Schema::create('certificates', function (Blueprint $table) {
+                $table->id();
+                $table->foreignId('seeker_profile_id')->constrained()->onDelete('cascade');
+                $table->string('name');
+                $table->string('issuer');
+                $table->date('issued_date');
+                $table->text('description')->nullable();
+                $table->string('file_path')->nullable();
+                $table->timestamps();
+            });
+        }
     }
 
     /**

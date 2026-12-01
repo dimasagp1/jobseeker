@@ -1,0 +1,106 @@
+<script setup>
+import { computed } from 'vue';
+import { Link, router, usePage } from '@inertiajs/vue3';
+import { Briefcase, Home, FileText, Bookmark, User, LogOut } from 'lucide-vue-next';
+import ThemeSwitcher from '@/Components/ThemeSwitcher.vue';
+import FlashToast from '@/Components/FlashToast.vue';
+import UserAvatar from '@/Components/UserAvatar.vue';
+
+const page = usePage();
+const site = computed(() => page.props.siteSettings || {});
+const user = computed(() => page.props.auth?.user || {});
+const currentUrl = computed(() => page.url);
+
+const navItems = [
+    { href: '/seeker/dashboard', label: 'Beranda', icon: Home, match: '/seeker/dashboard' },
+    { href: '/seeker/jobs', label: 'Lowongan', icon: Briefcase, match: '/seeker/jobs' },
+    { href: '/seeker/applications', label: 'Lamaran', icon: FileText, match: '/seeker/applications' },
+    { href: '/seeker/saved-jobs', label: 'Tersimpan', icon: Bookmark, match: '/seeker/saved-jobs' },
+    { href: '/seeker/profile', label: 'Profil', icon: User, match: '/seeker/profile' },
+];
+
+function logout() {
+    router.post('/logout');
+}
+</script>
+
+<template>
+    <div class="flex min-h-screen flex-col pb-16 md:pb-0">
+        <header class="sticky top-0 z-30 border-b border-zinc-200 bg-white/95 backdrop-blur-sm dark:border-zinc-800 dark:bg-zinc-950/95">
+            <div class="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+                <div class="flex items-center gap-6">
+                    <Link href="/seeker/dashboard" class="flex items-center gap-2.5">
+                        <img
+                            v-if="site.company_logo_url"
+                            :src="site.company_logo_url"
+                            alt="Logo"
+                            class="h-7 w-7 rounded object-contain"
+                        />
+                        <span v-else class="flex h-7 w-7 items-center justify-center rounded-md bg-brand text-xs font-bold text-white">
+                            {{ (site.company_name || 'H').charAt(0).toUpperCase() }}
+                        </span>
+                        <span class="text-sm font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
+                            {{ site.company_name || 'HerbaTech' }}
+                        </span>
+                    </Link>
+
+                    <nav class="hidden items-center gap-1 md:flex">
+                        <Link
+                            v-for="item in navItems"
+                            :key="item.href"
+                            :href="item.href"
+                            class="flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[13px] font-medium transition"
+                            :class="
+                                currentUrl.startsWith(item.match)
+                                    ? 'bg-zinc-100 text-zinc-950 dark:bg-zinc-800 dark:text-white'
+                                    : 'text-zinc-500 hover:bg-zinc-100/70 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-zinc-100'
+                            "
+                        >
+                            <component :is="item.icon" class="h-3.5 w-3.5" :class="currentUrl.startsWith(item.match) ? 'text-brand-fg' : ''" />
+                            <span>{{ item.label }}</span>
+                        </Link>
+                    </nav>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <ThemeSwitcher />
+                    <Link
+                        href="/seeker/profile"
+                        class="hidden h-8 items-center gap-2 rounded-md border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 sm:inline-flex"
+                    >
+                        <UserAvatar :src="user.avatar_url" :name="user.name" size="xs" />
+                        <span class="max-w-[110px] truncate">{{ user.name }}</span>
+                    </Link>
+                    <button
+                        type="button"
+                        @click="logout"
+                        class="inline-flex h-8 w-8 items-center justify-center rounded-md border border-zinc-200 text-zinc-500 transition hover:border-rose-300 hover:text-rose-600 dark:border-zinc-800 dark:text-zinc-400 dark:hover:text-rose-400"
+                        title="Keluar"
+                    >
+                        <LogOut class="h-3.5 w-3.5" />
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <main class="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6">
+            <slot />
+        </main>
+
+        <!-- Mobile Bottom Navigation -->
+        <nav class="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-zinc-200 bg-white px-1 py-1.5 dark:border-zinc-800 dark:bg-zinc-950 md:hidden">
+            <Link
+                v-for="item in navItems"
+                :key="item.href"
+                :href="item.href"
+                class="flex flex-col items-center justify-center gap-0.5 py-1 text-[11px] font-medium"
+                :class="currentUrl.startsWith(item.match) ? 'text-brand-fg' : 'text-zinc-500 dark:text-zinc-400'"
+            >
+                <component :is="item.icon" class="h-4 w-4" />
+                <span>{{ item.label }}</span>
+            </Link>
+        </nav>
+
+        <FlashToast />
+    </div>
+</template>

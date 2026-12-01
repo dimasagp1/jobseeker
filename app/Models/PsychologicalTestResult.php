@@ -16,6 +16,7 @@ class PsychologicalTestResult extends Model
         'status',
         'answers',
         'final_score',
+        'interpretation',
         'started_at',
         'completed_at',
     ];

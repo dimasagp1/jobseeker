@@ -9,20 +9,77 @@ use App\Models\PsychologicalTestResult;
 use App\Models\Company;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
+use Inertia\Inertia;
 use Carbon\Carbon;
 
 class DiscController extends Controller
 {
+    private function buildAssessments(JobApplication $application): array
+    {
+        $kraepelinDone = Schema::hasTable('kraepelin_tests')
+            ? $application->kraepelinTest()->whereNotNull('completed_at')->exists()
+            : false;
+        $completedTypes = Schema::hasTable('psychological_test_results')
+            ? $application->psychologicalResults()->where('status', 'completed')->pluck('test_type')->all()
+            : [];
+
+        return [
+            ['key' => 'kraepelin', 'name' => 'Tes Kraepelin', 'desc' => 'Kecepatan, ketelitian, & daya tahan kerja', 'completed' => $kraepelinDone, 'url' => route('seeker.kraepelin.instructions', $application->id)],
+            ['key' => 'disc', 'name' => 'Tes DISC', 'desc' => 'Profil gaya perilaku & komunikasi (24 soal)', 'completed' => in_array('disc', $completedTypes, true), 'url' => route('seeker.disc.instructions', $application->id)],
+            ['key' => 'msdt', 'name' => 'Tes MSDT', 'desc' => 'Gaya kepemimpinan & manajerial (64 soal)', 'completed' => in_array('msdt', $completedTypes, true), 'url' => route('seeker.msdt.instructions', $application->id)],
+            ['key' => 'papi', 'name' => 'Tes PAPI Kostick', 'desc' => 'Preferensi & dinamika kerja (90 soal)', 'completed' => in_array('papi', $completedTypes, true), 'url' => route('seeker.papi.instructions', $application->id)],
+        ];
+    }
+
     public function showInstructions(JobApplication $application)
     {
-        return view('seeker.disc.instructions', compact('application'));
+        abort_if($application->user_id !== auth()->id(), 403);
+        $application->loadMissing('job');
+
+        return Inertia::render('Seeker/Tests/Instructions', [
+            'testType' => 'disc',
+            'moduleLabel' => 'Modul 2 · D.I.S.C.',
+            'title' => 'Petunjuk Psikotes D.I.S.C.',
+            'subtitle' => 'Personal Profile Analysis',
+            'durationLabel' => '15 Menit',
+            'questionCountLabel' => '24 Nomor',
+            'formatLabel' => 'Paling & Kurang',
+            'rules' => [
+                'Terdapat 24 kelompok pernyataan, masing-masing terdiri dari 4 pernyataan perilaku.',
+                'Pilih satu pernyataan yang Paling (P) menggambarkan diri Anda pada setiap nomor.',
+                'Pilih satu pernyataan yang Kurang (K) menggambarkan diri Anda pada pernyataan yang berbeda.',
+                'Setiap nomor wajib memiliki tepat 1 pilihan P dan 1 pilihan K sebelum dikirim.',
+                'Jawab secara spontan berdasarkan kecenderungan alami Anda—tidak ada jawaban benar atau salah.',
+            ],
+            'application' => [
+                'id' => $application->id,
+                'job_title' => $application->job?->title ?? 'Lowongan',
+            ],
+            'startUrl' => route('seeker.disc.start', $application->id),
+            'backUrl' => route('seeker.applications.show', $application->id),
+        ]);
     }
 
     public function startTest(JobApplication $application)
     {
-        $questions = PsychologicalQuestion::where('test_type', 'disc')
+        abort_if($application->user_id !== auth()->id(), 403);
+        $application->loadMissing('job');
+
+        PsychologicalQuestion::ensureSeededFor('disc');
+
+        $questions = PsychologicalQuestion::disc()
             ->orderBy('question_number')
-            ->get();
+            ->get()
+            ->map(function ($q) {
+                $opts = is_array($q->question_text) ? $q->question_text : json_decode($q->question_text, true);
+                return [
+                    'id' => $q->id,
+                    'number' => (int) $q->question_number,
+                    'options' => is_array($opts) ? array_values($opts) : [],
+                ];
+            })
+            ->values();
 
         $testResult = PsychologicalTestResult::firstOrCreate([
             'job_application_id' => $application->id,
@@ -30,19 +87,29 @@ class DiscController extends Controller
             'test_type' => 'disc',
         ], [
             'status' => 'in_progress',
-            'started_at' => \Carbon\Carbon::now(),
+            'started_at' => Carbon::now(),
         ]);
 
-        // === TAMBAHKAN LOGIKA WAKTU INI ===
-        $durationInMinutes = 15; // Durasi tes D.I.S.C
-        $endTime = \Carbon\Carbon::parse($testResult->started_at)->addMinutes($durationInMinutes);
-        $remainingSeconds = \Carbon\Carbon::now()->diffInSeconds($endTime, false);
-        // ==================================
+        $durationInMinutes = 15;
+        $endTime = Carbon::parse($testResult->started_at)->addMinutes($durationInMinutes);
+        $remainingSeconds = Carbon::now()->diffInSeconds($endTime, false);
 
         $application->update(['status' => JobApplication::STATUS_TEST_IN_PROGRESS]);
 
-        // === PERHATIKAN BARIS INI: Tambahkan 'remainingSeconds' di dalam compact ===
-        return view('seeker.disc.test', compact('application', 'questions', 'testResult', 'remainingSeconds'));
+        $saved = is_string($testResult->answers) ? json_decode($testResult->answers, true) : $testResult->answers;
+
+        return Inertia::render('Seeker/Tests/DiscTest', [
+            'application' => [
+                'id' => $application->id,
+                'job_title' => $application->job?->title ?? 'Lowongan',
+            ],
+            'testId' => $testResult->id,
+            'questions' => $questions,
+            'savedAnswers' => is_array($saved) ? $saved : [],
+            'remainingSeconds' => max(0, (int) $remainingSeconds),
+            'submitUrl' => route('seeker.disc.submit', $testResult->id),
+            'autoSaveUrl' => route('seeker.disc.autosave', $testResult->id),
+        ]);
     }
 
     public function submitTest(Request $request, $testId)
@@ -161,8 +228,19 @@ class DiscController extends Controller
 
     public function showCompleted(JobApplication $application)
     {
-        // Menggunakan view yang sama dengan MSDT & PAPI untuk efisiensi
-        return view('seeker.psychological_completed', compact('application'));
+        abort_if($application->user_id !== auth()->id(), 403);
+        $application->loadMissing('job');
+        $assessments = $this->buildAssessments($application);
+
+        return Inertia::render('Seeker/Tests/Completed', [
+            'testName' => 'Tes D.I.S.C.',
+            'application' => [
+                'id' => $application->id,
+                'job_title' => $application->job?->title ?? 'Lowongan',
+            ],
+            'assessments' => $assessments,
+            'allCompleted' => collect($assessments)->every(fn ($a) => $a['completed']),
+        ]);
     }
 
     public function exportPdf(JobApplication $application)
@@ -186,7 +264,7 @@ class DiscController extends Controller
             $logoBase64 = 'data:image/' . $type . ';base64,' . base64_encode($data);
         }
 
-        $pdf = Pdf::loadView('company.applications.disc_pdf', compact('application', 'discResult', 'siteSettings', 'logoBase64'))->setPaper('a4', 'portrait');
+        $pdf = Pdf::loadView('pdf.psychological.disc_pdf', compact('application', 'discResult', 'siteSettings', 'logoBase64'))->setPaper('a4', 'portrait');
         $filename = 'Laporan_DISC_' . $application->user->name . '.pdf';
         if (request()->query('stream') == 1 || request()->query('preview') == 1) {
             return $pdf->stream($filename);

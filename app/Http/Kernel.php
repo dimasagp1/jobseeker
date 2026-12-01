@@ -62,7 +62,6 @@ class Kernel extends HttpKernel
 
         // Custom Middleware
         'role' => \App\Http\Middleware\CheckRole::class,
-        'company.profile' => \App\Http\Middleware\CheckCompanyProfile::class,
         'seeker.profile' => \App\Http\Middleware\CheckSeekerProfile::class,
     ];
 }

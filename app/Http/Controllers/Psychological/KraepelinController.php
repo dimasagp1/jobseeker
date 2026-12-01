@@ -1,0 +1,268 @@
+<?php
+
+namespace App\Http\Controllers\Psychological;
+
+use App\Http\Controllers\Controller;
+use App\Models\JobApplication;
+use App\Models\KraepelinTest;
+use App\Models\Company;
+use Illuminate\Http\Request;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
+use Inertia\Inertia;
+
+class KraepelinController extends Controller
+{
+    private function buildAssessments(JobApplication $application): array
+    {
+        $kraepelinDone = Schema::hasTable('kraepelin_tests')
+            ? $application->kraepelinTest()->whereNotNull('completed_at')->exists()
+            : false;
+
+        $completedTypes = Schema::hasTable('psychological_test_results')
+            ? $application->psychologicalResults()->where('status', 'completed')->pluck('test_type')->all()
+            : [];
+
+        return [
+            ['key' => 'kraepelin', 'name' => 'Tes Kraepelin', 'desc' => 'Kecepatan, ketelitian, & daya tahan kerja', 'completed' => $kraepelinDone, 'url' => route('seeker.kraepelin.instructions', $application->id)],
+            ['key' => 'disc', 'name' => 'Tes DISC', 'desc' => 'Profil gaya perilaku & komunikasi (24 soal)', 'completed' => in_array('disc', $completedTypes, true), 'url' => route('seeker.disc.instructions', $application->id)],
+            ['key' => 'msdt', 'name' => 'Tes MSDT', 'desc' => 'Gaya kepemimpinan & manajerial (64 soal)', 'completed' => in_array('msdt', $completedTypes, true), 'url' => route('seeker.msdt.instructions', $application->id)],
+            ['key' => 'papi', 'name' => 'Tes PAPI Kostick', 'desc' => 'Preferensi & dinamika kerja (90 soal)', 'completed' => in_array('papi', $completedTypes, true), 'url' => route('seeker.papi.instructions', $application->id)],
+        ];
+    }
+
+    public function showInstructions($applicationId)
+    {
+        $application = JobApplication::where('id', $applicationId)
+            ->where('user_id', Auth::id())
+            ->with('job.company')
+            ->firstOrFail();
+
+        if (!in_array($application->status, [JobApplication::STATUS_TEST_INVITED, JobApplication::STATUS_TEST_IN_PROGRESS])) {
+            return redirect()->route('seeker.dashboard')->with('error', 'Akses tes ditolak atau sudah selesai.');
+        }
+
+        return Inertia::render('Seeker/Tests/KraepelinInstructions', [
+            'application' => [
+                'id' => $application->id,
+                'job_title' => $application->job?->title ?? 'Lowongan',
+            ],
+            'startUrl' => route('seeker.kraepelin.start', $application->id),
+            'backUrl' => route('seeker.applications.show', $application->id),
+        ]);
+    }
+
+    public function startTest($applicationId)
+    {
+        $application = JobApplication::where('id', $applicationId)
+            ->where('user_id', Auth::id())
+            ->with('job')
+            ->firstOrFail();
+
+        if (!in_array($application->status, [JobApplication::STATUS_TEST_INVITED, JobApplication::STATUS_TEST_IN_PROGRESS])) {
+            return redirect()->route('seeker.dashboard')->with('error', 'Tes tidak tersedia.');
+        }
+
+        $test = KraepelinTest::where('job_application_id', $application->id)
+            ->whereNull('completed_at')
+            ->first();
+
+        if (!$test) {
+            KraepelinTest::where('job_application_id', $application->id)->delete();
+
+            $application->update(['status' => JobApplication::STATUS_TEST_IN_PROGRESS]);
+
+            $generatedQuestions = [];
+            for ($i = 0; $i < 50; $i++) {
+                $column = [];
+                for ($j = 0; $j < 40; $j++) {
+                    $column[] = rand(0, 9);
+                }
+                $generatedQuestions[] = $column;
+            }
+
+            $test = KraepelinTest::create([
+                'job_application_id' => $application->id,
+                'questions' => $generatedQuestions,
+                'started_at' => now(),
+            ]);
+        }
+
+        $questions = is_string($test->questions) ? json_decode($test->questions, true) : $test->questions;
+
+        return Inertia::render('Seeker/Tests/KraepelinTest', [
+            'application' => [
+                'id' => $application->id,
+                'job_title' => $application->job?->title ?? 'Lowongan',
+            ],
+            'testId' => $test->id,
+            'questions' => $questions ?? [],
+            'submitUrl' => route('seeker.kraepelin.submit', $test->id),
+            'columnTimeLimit' => 30,
+        ]);
+    }
+
+    private function checkAndUpgradeStatus($application)
+    {
+        $application->checkAndUpdateTestStatus();
+    }
+
+    public function submitTest(Request $request, $testId)
+    {
+        DB::beginTransaction();
+        try {
+            $test = KraepelinTest::findOrFail($testId);
+
+            $userAnswers = $request->input('answers', []);
+            if (is_string($userAnswers)) {
+                $userAnswers = json_decode($userAnswers, true);
+            }
+
+            $questions = $test->questions;
+
+            $resultsPerColumn = [];
+            $totalCorrect = 0;
+            $totalError = 0;
+            $totalSkipped = 0;
+
+            foreach ($questions as $colIndex => $column) {
+                $maxRowFilled = -1;
+
+                for ($r = count($column) - 2; $r >= 0; $r--) {
+                    $key = "{$colIndex}-{$r}";
+                    if (isset($userAnswers[$key]) && $userAnswers[$key] !== "") {
+                        $maxRowFilled = $r;
+                        break;
+                    }
+                }
+
+                if ($maxRowFilled !== -1) {
+                    for ($r = 0; $r <= $maxRowFilled; $r++) {
+                        $key = "{$colIndex}-{$r}";
+                        $correctSum = ($column[$r] + $column[$r + 1]) % 10;
+
+                        if (!isset($userAnswers[$key]) || $userAnswers[$key] === "") {
+                            $totalSkipped++;
+                        } else {
+                            if ((int) $userAnswers[$key] === $correctSum) {
+                                $totalCorrect++;
+                            } else {
+                                $totalError++;
+                            }
+                        }
+                    }
+                    $resultsPerColumn[] = $maxRowFilled + 1;
+                } else {
+                    $resultsPerColumn[] = 0;
+                }
+            }
+
+            $totalCols = count($resultsPerColumn);
+            $panker = array_sum($resultsPerColumn) / $totalCols;
+            $tianker = $totalError + $totalSkipped;
+            $janker = max($resultsPerColumn) - min($resultsPerColumn);
+
+            $half = floor($totalCols / 2);
+            if ($half > 0) {
+                $avgFirst = array_sum(array_slice($resultsPerColumn, 0, $half)) / $half;
+                $avgSecond = array_sum(array_slice($resultsPerColumn, $half)) / ($totalCols - $half);
+                $ganker = $avgSecond - $avgFirst;
+            } else {
+                $ganker = 0;
+            }
+
+            $test->update([
+                'answers' => $userAnswers,
+                'results_chart' => $resultsPerColumn,
+                'panker' => $panker,
+                'tianker' => $tianker,
+                'janker' => $janker,
+                'ganker' => $ganker,
+                'total_correct' => $totalCorrect,
+                'total_answered' => $totalCorrect + $totalError,
+                'completed_at' => now(),
+            ]);
+
+            $this->checkAndUpgradeStatus($test->jobApplication);
+
+            DB::commit();
+            return response()->json([
+                'status' => 'success',
+                'redirect' => route('seeker.kraepelin.completed', $test->job_application_id),
+            ]);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error("Kraepelin Submit Error: " . $e->getMessage());
+            return response()->json(['status' => 'error', 'message' => 'Terjadi kesalahan sistem.'], 500);
+        }
+    }
+
+    public function showCompleted($applicationId)
+    {
+        $application = JobApplication::where('id', $applicationId)
+            ->where('user_id', Auth::id())
+            ->with(['kraepelinTest', 'job'])
+            ->firstOrFail();
+
+        $test = $application->kraepelinTest;
+
+        if (!$test || !$test->completed_at) {
+            return redirect()->route('seeker.dashboard')->with('error', 'Hasil tes belum tersedia.');
+        }
+
+        $assessments = $this->buildAssessments($application);
+
+        return Inertia::render('Seeker/Tests/Completed', [
+            'testName' => 'Tes Kraepelin',
+            'application' => [
+                'id' => $application->id,
+                'job_title' => $application->job?->title ?? 'Lowongan',
+            ],
+            'assessments' => $assessments,
+            'allCompleted' => collect($assessments)->every(fn ($a) => $a['completed']),
+        ]);
+    }
+
+    public function exportPdf(JobApplication $application)
+    {
+        $application->load(['kraepelinTest', 'user', 'job.company']);
+        $test = $application->kraepelinTest;
+
+        if (!$test || !$test->completed_at) {
+            return back()->with('error', 'Data tes tidak lengkap.');
+        }
+
+        $siteSettings = Company::first();
+        $logoBase64 = null;
+        if ($siteSettings && $siteSettings->company_logo && file_exists(public_path('storage/' . $siteSettings->company_logo))) {
+            $path = public_path('storage/' . $siteSettings->company_logo);
+            $type = pathinfo($path, PATHINFO_EXTENSION);
+            $data = file_get_contents($path);
+            $logoBase64 = 'data:image/' . $type . ';base64,' . base64_encode($data);
+        }
+
+        $analysis = [
+            'speed' => $this->getLabel($test->panker, 10, 15),
+            'accuracy' => $test->tianker < 5 ? 'Sangat Baik' : ($test->tianker < 15 ? 'Baik' : 'Perlu Perhatian'),
+            'consistency' => $test->janker < 5 ? 'Sangat Stabil' : ($test->janker < 10 ? 'Stabil' : 'Fluktuatif'),
+            'endurance' => $test->ganker >= 0 ? 'Meningkat/Stabil' : 'Menurun (Mudah Lelah)',
+        ];
+
+        $pdf = Pdf::loadView('pdf.psychological.kraepelin_pdf', compact('application', 'test', 'analysis', 'siteSettings', 'logoBase64'))->setPaper('a4', 'portrait');
+        $filename = 'Laporan_Kraepelin_' . $application->user->name . '.pdf';
+        if (request()->query('stream') == 1 || request()->query('preview') == 1) {
+            return $pdf->stream($filename);
+        }
+        return $pdf->download($filename);
+    }
+
+    private function getLabel($val, $low, $high)
+    {
+        if ($val < $low) return 'Rendet (Rendah)';
+        if ($val > $high) return 'Cepat (Tinggi)';
+        return 'Normal (Sedang)';
+    }
+}

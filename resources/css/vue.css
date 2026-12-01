@@ -1,0 +1,101 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+    /* 6 Curated Editorial Brand Palettes (Restrained, high-contrast, executive) */
+    :root,
+    html[data-palette="emerald"] {
+        --brand-rgb: 4 120 87;       /* Deep Forest Green */
+        --brand-hover-rgb: 6 95 70;
+        --brand-accent-rgb: 15 118 110;
+        --brand-fg-rgb: 4 120 87;
+    }
+
+    html[data-palette="indigo"] {
+        --brand-rgb: 55 48 163;      /* Deep Cobalt Indigo */
+        --brand-hover-rgb: 49 46 129;
+        --brand-accent-rgb: 67 56 202;
+        --brand-fg-rgb: 55 48 163;
+    }
+
+    html[data-palette="ocean"] {
+        --brand-rgb: 3 105 161;      /* Steel Ocean Blue */
+        --brand-hover-rgb: 7 89 133;
+        --brand-accent-rgb: 14 116 144;
+        --brand-fg-rgb: 3 105 161;
+    }
+
+    html[data-palette="violet"] {
+        --brand-rgb: 109 40 217;     /* Editorial Plum */
+        --brand-hover-rgb: 91 33 182;
+        --brand-accent-rgb: 126 34 206;
+        --brand-fg-rgb: 109 40 217;
+    }
+
+    html[data-palette="amber"] {
+        --brand-rgb: 180 83 9;       /* Warm Ochre / Terracotta */
+        --brand-hover-rgb: 146 64 14;
+        --brand-accent-rgb: 194 65 12;
+        --brand-fg-rgb: 180 83 9;
+    }
+
+    html[data-palette="rose"] {
+        --brand-rgb: 190 18 60;      /* Deep Crimson */
+        --brand-hover-rgb: 159 18 57;
+        --brand-accent-rgb: 185 28 28;
+        --brand-fg-rgb: 190 18 60;
+    }
+
+    /* Dark Mode foreground contrast tuning */
+    html[data-theme="dark"][data-palette="emerald"] { --brand-fg-rgb: 52 211 153; --brand-rgb: 16 185 129; --brand-hover-rgb: 5 150 105; }
+    html[data-theme="dark"][data-palette="indigo"]  { --brand-fg-rgb: 129 140 248; --brand-rgb: 99 102 241; --brand-hover-rgb: 79 70 229; }
+    html[data-theme="dark"][data-palette="ocean"]   { --brand-fg-rgb: 56 189 248; --brand-rgb: 14 165 233; --brand-hover-rgb: 2 132 199; }
+    html[data-theme="dark"][data-palette="violet"]  { --brand-fg-rgb: 192 132 252; --brand-rgb: 139 92 246; --brand-hover-rgb: 124 58 237; }
+    html[data-theme="dark"][data-palette="amber"]   { --brand-fg-rgb: 251 191 36; --brand-rgb: 217 119 6; --brand-hover-rgb: 180 83 9; }
+    html[data-theme="dark"][data-palette="rose"]    { --brand-fg-rgb: 251 113 133; --brand-rgb: 225 29 72; --brand-hover-rgb: 190 18 60; }
+
+    html {
+        font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    }
+
+    body {
+        background-color: #fafaf9;
+        color: #18181b;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+    }
+
+    html[data-theme="dark"] body {
+        background-color: #09090b;
+        color: #f4f4f5;
+    }
+}
+
+/* Subtle architectural grid background (non-gradient, refined) */
+.bg-subtle-grid {
+    background-image:
+        linear-gradient(to right, rgba(113, 113, 122, 0.08) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(113, 113, 122, 0.08) 1px, transparent 1px);
+    background-size: 32px 32px;
+}
+
+@media print {
+    @page {
+        size: A4 portrait;
+        margin: 12mm 14mm;
+    }
+
+    html,
+    body {
+        background: #ffffff !important;
+        color: #18181b !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+
+    .break-inside-avoid {
+        break-inside: avoid;
+        page-break-inside: avoid;
+    }
+}

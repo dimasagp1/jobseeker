@@ -9,18 +9,74 @@ use App\Models\PsychologicalTestResult;
 use App\Models\Company;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
+use Inertia\Inertia;
 use Carbon\Carbon;
 
 class PapiController extends Controller
 {
+    private function buildAssessments(JobApplication $application): array
+    {
+        $kraepelinDone = Schema::hasTable('kraepelin_tests')
+            ? $application->kraepelinTest()->whereNotNull('completed_at')->exists()
+            : false;
+        $completedTypes = Schema::hasTable('psychological_test_results')
+            ? $application->psychologicalResults()->where('status', 'completed')->pluck('test_type')->all()
+            : [];
+
+        return [
+            ['key' => 'kraepelin', 'name' => 'Tes Kraepelin', 'desc' => 'Kecepatan, ketelitian, & daya tahan kerja', 'completed' => $kraepelinDone, 'url' => route('seeker.kraepelin.instructions', $application->id)],
+            ['key' => 'disc', 'name' => 'Tes DISC', 'desc' => 'Profil gaya perilaku & komunikasi (24 soal)', 'completed' => in_array('disc', $completedTypes, true), 'url' => route('seeker.disc.instructions', $application->id)],
+            ['key' => 'msdt', 'name' => 'Tes MSDT', 'desc' => 'Gaya kepemimpinan & manajerial (64 soal)', 'completed' => in_array('msdt', $completedTypes, true), 'url' => route('seeker.msdt.instructions', $application->id)],
+            ['key' => 'papi', 'name' => 'Tes PAPI Kostick', 'desc' => 'Preferensi & dinamika kerja (90 soal)', 'completed' => in_array('papi', $completedTypes, true), 'url' => route('seeker.papi.instructions', $application->id)],
+        ];
+    }
+
     public function showInstructions(JobApplication $application)
     {
-        return view('seeker.papi.instructions', compact('application'));
+        abort_if($application->user_id !== auth()->id(), 403);
+        $application->loadMissing('job');
+
+        return Inertia::render('Seeker/Tests/Instructions', [
+            'testType' => 'papi',
+            'moduleLabel' => 'Modul 4 · PAPI Kostick',
+            'title' => 'Petunjuk Tes PAPI Kostick',
+            'subtitle' => 'Perception and Preference Inventory',
+            'durationLabel' => '30 Menit',
+            'questionCountLabel' => '90 Nomor',
+            'formatLabel' => 'Pilihan A / B',
+            'rules' => [
+                'Terdapat 90 pasang pernyataan mengenai preferensi peran dan kebutuhan kerja Anda.',
+                'Pilih salah satu pernyataan (A atau B) yang paling menggambarkan kebiasaan kerja Anda.',
+                'Wajib mengisi seluruh 90 nomor—jangan biarkan ada nomor yang kosong.',
+                'Jawab secara jujur dan konsisten sesuai kondisi kerja Anda yang sebenarnya.',
+            ],
+            'application' => [
+                'id' => $application->id,
+                'job_title' => $application->job?->title ?? 'Lowongan',
+            ],
+            'startUrl' => route('seeker.papi.start', $application->id),
+            'backUrl' => route('seeker.applications.show', $application->id),
+        ]);
     }
 
     public function startTest(JobApplication $application)
     {
-        $questions = PsychologicalQuestion::papi()->orderBy('question_number')->get();
+        abort_if($application->user_id !== auth()->id(), 403);
+        $application->loadMissing('job');
+
+        PsychologicalQuestion::ensureSeededFor('papi');
+
+        $questions = PsychologicalQuestion::papi()
+            ->orderBy('question_number')
+            ->get()
+            ->map(fn ($q) => [
+                'id' => $q->id,
+                'number' => (int) $q->question_number,
+                'option_a' => $q->option_a,
+                'option_b' => $q->option_b,
+            ])
+            ->values();
 
         $testResult = PsychologicalTestResult::firstOrCreate([
             'job_application_id' => $application->id,
@@ -31,16 +87,29 @@ class PapiController extends Controller
             'started_at' => Carbon::now(),
         ]);
 
-        // === TAMBAHKAN LOGIKA WAKTU INI ===
-        $durationInMinutes = 30; // Durasi tes PAPI (30 Menit)
-        $endTime = \Carbon\Carbon::parse($testResult->started_at)->addMinutes($durationInMinutes);
-        $remainingSeconds = \Carbon\Carbon::now()->diffInSeconds($endTime, false);
-        // ==================================
+        $durationInMinutes = 30;
+        $endTime = Carbon::parse($testResult->started_at)->addMinutes($durationInMinutes);
+        $remainingSeconds = Carbon::now()->diffInSeconds($endTime, false);
 
         $application->update(['status' => JobApplication::STATUS_TEST_IN_PROGRESS]);
 
-        // Lempar variabel remainingSeconds ke view
-        return view('seeker.papi.test', compact('application', 'questions', 'testResult', 'remainingSeconds'));
+        $saved = is_string($testResult->answers) ? json_decode($testResult->answers, true) : $testResult->answers;
+
+        return Inertia::render('Seeker/Tests/BinaryChoiceTest', [
+            'testType' => 'papi',
+            'badgeLabel' => 'PAPI KOSTICK',
+            'title' => 'Inventori Kepribadian PAPI Kostick',
+            'application' => [
+                'id' => $application->id,
+                'job_title' => $application->job?->title ?? 'Lowongan',
+            ],
+            'testId' => $testResult->id,
+            'questions' => $questions,
+            'savedAnswers' => is_array($saved) ? $saved : [],
+            'remainingSeconds' => max(0, (int) $remainingSeconds),
+            'submitUrl' => route('seeker.papi.submit', $testResult->id),
+            'autoSaveUrl' => route('seeker.papi.autosave', $testResult->id),
+        ]);
     }
 
     public function submitTest(Request $request, $testId)
@@ -130,7 +199,19 @@ class PapiController extends Controller
 
     public function showCompleted(JobApplication $application)
     {
-        return view('seeker.psychological_completed', compact('application'));
+        abort_if($application->user_id !== auth()->id(), 403);
+        $application->loadMissing('job');
+        $assessments = $this->buildAssessments($application);
+
+        return Inertia::render('Seeker/Tests/Completed', [
+            'testName' => 'Tes PAPI Kostick',
+            'application' => [
+                'id' => $application->id,
+                'job_title' => $application->job?->title ?? 'Lowongan',
+            ],
+            'assessments' => $assessments,
+            'allCompleted' => collect($assessments)->every(fn ($a) => $a['completed']),
+        ]);
     }
 
     public function exportPdf(JobApplication $application)
@@ -154,7 +235,7 @@ class PapiController extends Controller
             $logoBase64 = 'data:image/' . $type . ';base64,' . base64_encode($data);
         }
 
-        $pdf = Pdf::loadView('company.applications.papi_pdf', compact('application', 'papiResult', 'siteSettings', 'logoBase64'))->setPaper('a4', 'portrait');
+        $pdf = Pdf::loadView('pdf.psychological.papi_pdf', compact('application', 'papiResult', 'siteSettings', 'logoBase64'))->setPaper('a4', 'portrait');
         $filename = 'Laporan_PAPI_' . $application->user->name . '.pdf';
         if (request()->query('stream') == 1 || request()->query('preview') == 1) {
             return $pdf->stream($filename);

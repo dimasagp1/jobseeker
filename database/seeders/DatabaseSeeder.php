@@ -19,11 +19,23 @@ class DatabaseSeeder extends Seeder
             ReferenceTypeSeeder::class,
         ]);
 
-        // Create Admin User
+        // Create Superadmin User
+        $superAdminUser = User::firstOrCreate(
+            ['email' => 'superadmin@jobportal.test'],
+            [
+                'name' => 'Superadmin HerbaTech',
+                'password' => Hash::make('password'),
+                'role' => 'superadmin',
+                'email_verified_at' => now(),
+                'is_active' => true,
+            ]
+        );
+
+        // Create Admin (HR Recruiter) User
         User::firstOrCreate(
             ['email' => 'admin@jobportal.test'],
             [
-                'name' => 'Admin User',
+                'name' => 'Admin HR',
                 'password' => Hash::make('password'),
                 'role' => 'admin',
                 'email_verified_at' => now(),
@@ -31,32 +43,22 @@ class DatabaseSeeder extends Seeder
             ]
         );
 
-        // Create Sample Company
-        $companyUser = User::firstOrCreate(
-            ['email' => 'company@jobportal.test'],
-            [
-                'name' => 'Tech Company',
-                'password' => Hash::make('password'),
-                'role' => 'company',
-                'email_verified_at' => now(),
-                'is_active' => true,
-            ]
-        );
-
-        if (!$companyUser->company()->exists()) {
-            $companyUser->company()->create([
-                'company_name' => 'Tech Solutions Inc.',
-                'company_email' => 'info@techsolutions.com',
-                'company_phone' => '+1234567890',
-                'company_website' => 'https://techsolutions.com',
-                'company_description' => 'Leading technology solutions provider.',
-                'company_address' => '123 Tech Street',
+        if (!$superAdminUser->company()->exists()) {
+            $superAdminUser->company()->create([
+                'company_name' => 'PT HerbaTech Utama',
+                'company_email' => 'hr@herbatech.co.id',
+                'company_phone' => '+622112345678',
+                'company_website' => 'https://herbatech.co.id',
+                'company_description' => 'Leading herbal & healthcare technology company.',
+                'company_address' => 'Jl. Inovasi Herbal No. 123',
                 'company_city' => 'Jakarta',
                 'company_province' => 'DKI Jakarta',
                 'company_country' => 'Indonesia',
-                'industry' => 'Technology',
+                'industry' => 'Healthcare & Technology',
                 'company_size' => 100,
                 'founded_date' => '2010-01-01',
+                'theme_palette' => 'emerald',
+                'default_theme_mode' => 'light',
                 'is_verified' => true,
             ]);
         }
@@ -144,7 +146,7 @@ class DatabaseSeeder extends Seeder
         }
 
         // Create sample jobs
-        $company = $companyUser->company;
+        $company = $superAdminUser->company;
         if ($company->jobs()->count() == 0) {
             $categories = JobCategory::all();
             $locations = JobLocation::all();

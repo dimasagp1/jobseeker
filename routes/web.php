@@ -2,25 +2,22 @@
 
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
-use App\Http\Controllers\Company\DashboardController as CompanyDashboardController;
+use App\Http\Controllers\Admin\ThemeController;
+use App\Http\Controllers\Psychological\KraepelinController;
+use App\Http\Controllers\Psychological\PsychologicalPdfController;
 use App\Http\Controllers\Seeker\DashboardController as SeekerDashboardController;
-use App\Http\Controllers\Company\Kraepelin\KraepelinController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\PublicJobController;
 
-// Auth Routes (Breeze)
+// Auth Routes (Breeze / Inertia Vue)
 require __DIR__ . '/auth.php';
 
 // ------------------------------------------------------------------
 // Public Routes
 // ------------------------------------------------------------------
-Route::get('/', function () {
-    \App\Models\Job::closeExpiredJobs();
-    $jobs = \App\Models\Job::with('company')->withCount('applications')->active()->latest()->paginate(12);
-    $company = \App\Models\Company::first();
-    return view('welcome', compact('jobs', 'company'));
-});
+Route::get('/', [PublicJobController::class, 'home'])->name('home');
 
-Route::controller(\App\Http\Controllers\PublicJobController::class)->group(function () {
+Route::controller(PublicJobController::class)->group(function () {
     Route::get('/jobs', 'index')->name('public.jobs.index');
     Route::get('/job/{job}', 'show')->name('public.jobs.show');
 });
@@ -31,9 +28,12 @@ Route::controller(\App\Http\Controllers\PublicJobController::class)->group(funct
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/dashboard', function () {
         $user = auth()->user();
-        if ($user->isAdmin()) return redirect()->route('admin.dashboard');
-        if ($user->isCompany()) return redirect()->route('company.dashboard');
-        if ($user->isSeeker()) return redirect()->route('seeker.dashboard');
+        if ($user->isStaff()) {
+            return redirect()->route('admin.dashboard');
+        }
+        if ($user->isSeeker()) {
+            return redirect()->route('seeker.dashboard');
+        }
         return redirect('/');
     })->name('dashboard');
 
@@ -43,81 +43,59 @@ Route::middleware(['auth', 'verified'])->group(function () {
 });
 
 // ------------------------------------------------------------------
-// Admin Routes (Role: Admin)
+// Admin & Superadmin Routes (Operasional Rekrutmen + Lokasi & Referensi)
 // ------------------------------------------------------------------
-Route::prefix('admin')->name('admin.')->middleware(['auth', 'verified', 'role:admin'])->group(function () {
+Route::prefix('admin')->name('admin.')->middleware(['auth', 'verified', 'role:superadmin,admin'])->group(function () {
     Route::get('/dashboard', [AdminDashboardController::class, 'index'])->name('dashboard');
     Route::get('/statistics', [AdminDashboardController::class, 'statistics'])->name('statistics');
 
-    // User Management
-    Route::resource('users', \App\Http\Controllers\Admin\UserController::class);
-    Route::post('users/{user}/toggle-status', [\App\Http\Controllers\Admin\UserController::class, 'toggleStatus'])->name('users.toggle-status');
-
-    // Company Management
-    Route::resource('companies', \App\Http\Controllers\Admin\CompanyController::class);
-    Route::post('companies/{company}/toggle-verification', [\App\Http\Controllers\Admin\CompanyController::class, 'toggleVerification'])->name('companies.toggle-verification');
+    // Global Theme & Color Palette Sync (Admin HR & Superadmin)
+    Route::post('/theme', [ThemeController::class, 'updateGlobal'])->name('theme.update');
 
     // Job Management
     Route::resource('jobs', \App\Http\Controllers\Admin\JobController::class);
     Route::post('jobs/{job}/approve', [\App\Http\Controllers\Admin\JobController::class, 'approve'])->name('jobs.approve');
     Route::post('jobs/{job}/reject', [\App\Http\Controllers\Admin\JobController::class, 'reject'])->name('jobs.reject');
 
-    // Category, Location & Reference Type Management
-    Route::resource('categories', \App\Http\Controllers\Admin\CategoryController::class);
+    // Master Data yang dapat diakses Admin HR & Superadmin
     Route::resource('locations', \App\Http\Controllers\Admin\LocationController::class);
     Route::resource('reference-types', \App\Http\Controllers\Admin\ReferenceTypeController::class)->except(['show']);
 
-    // Application Management
+    // Application Management & Screening
     Route::resource('applications', \App\Http\Controllers\Admin\ApplicationController::class);
     Route::post('applications/{application}/status', [\App\Http\Controllers\Admin\ApplicationController::class, 'updateStatus'])->name('applications.update-status');
     Route::get('applications/{application}/download-cv', [\App\Http\Controllers\Admin\ApplicationController::class, 'downloadCv'])->name('applications.download-cv');
-    
-    // Export PDF Hasil Psikotes untuk Admin (PERBAIKAN BUG 3)
-    Route::get('applications/{application}/kraepelin-pdf', [\App\Http\Controllers\Company\Kraepelin\KraepelinController::class, 'exportPdf'])->name('applications.kraepelin-pdf');
-    Route::get('applications/{application}/msdt-pdf', [\App\Http\Controllers\Seeker\MsdtController::class, 'exportPdf'])->name('applications.msdt-pdf');
-    Route::get('applications/{application}/papi-pdf', [\App\Http\Controllers\Seeker\PapiController::class, 'exportPdf'])->name('applications.papi-pdf');
-    Route::get('applications/{application}/disc-pdf', [\App\Http\Controllers\Seeker\DiscController::class, 'exportPdf'])->name('applications.disc-pdf');
-    Route::get('applications/{application}/all-psychological-pdf', [\App\Http\Controllers\Company\ApplicationController::class, 'downloadPsychologicalPdf'])->name('applications.all-psychological-pdf');
-    // Route legacy jika admin masih mengakses dari luar tab
-    Route::get('kraepelin/{id}', [\App\Http\Controllers\Company\Kraepelin\KraepelinController::class, 'exportPdf'])->name('kraepelin.show');
 
-    // Reports & Settings
-    Route::get('reports/jobs', [\App\Http\Controllers\Admin\ReportController::class, 'jobs'])->name('reports.jobs');
-    Route::get('reports/applications', [\App\Http\Controllers\Admin\ReportController::class, 'applications'])->name('reports.applications');
-    Route::get('reports/users', [\App\Http\Controllers\Admin\ReportController::class, 'users'])->name('reports.users');
-    Route::get('settings', [\App\Http\Controllers\Admin\SettingController::class, 'index'])->name('settings.index');
-    Route::post('settings', [\App\Http\Controllers\Admin\SettingController::class, 'update'])->name('settings.update');
-});
-
-// ------------------------------------------------------------------
-// Company Routes (Role: Company)
-// ------------------------------------------------------------------
-Route::prefix('company')->name('company.')->middleware(['auth', 'verified', 'role:company'])->group(function () {
-    Route::get('/dashboard', [CompanyDashboardController::class, 'index'])->name('dashboard');
-
-    // Profile & Jobs
-    Route::get('/settings', [\App\Http\Controllers\Company\ProfileController::class, 'edit'])->name('profile.edit');
-    Route::put('/settings', [\App\Http\Controllers\Company\ProfileController::class, 'update'])->name('profile.update');
-    Route::resource('jobs', \App\Http\Controllers\Company\JobController::class);
-    Route::post('jobs/{job}/publish', [\App\Http\Controllers\Company\JobController::class, 'publish'])->name('jobs.publish');
-    Route::post('jobs/{job}/close', [\App\Http\Controllers\Company\JobController::class, 'close'])->name('jobs.close');
-
-    // Applications & Downloads
-    Route::get('applications', [\App\Http\Controllers\Company\ApplicationController::class, 'index'])->name('applications.index');
-    Route::get('applications/{application}', [\App\Http\Controllers\Company\ApplicationController::class, 'show'])->name('applications.show');
-    Route::put('applications/{application}/status', [\App\Http\Controllers\Company\ApplicationController::class, 'updateStatus'])->name('applications.update-status');
-    Route::get('applications/{application}/download-cv', [\App\Http\Controllers\Company\ApplicationController::class, 'downloadCv'])->name('applications.download-cv');
-    Route::get('applications/{application}/download-cover', [\App\Http\Controllers\Company\ApplicationController::class, 'downloadCover'])->name('applications.download-cover');
-
-    // View Psychological Results Data
-    Route::get('applications/{application}/psychological-results', [\App\Http\Controllers\Company\ApplicationController::class, 'showPsychologicalResults'])->name('applications.psychological.results');
-
-    // Export PDF Hasil Psikotes untuk Company (PERBAIKAN BUG 1: Menghapus Prefix 'company.' yg ganda & menambah disc)
+    // Export PDF Hasil Psikotes (DomPDF Blade)
     Route::get('applications/{application}/kraepelin-pdf', [KraepelinController::class, 'exportPdf'])->name('applications.kraepelin-pdf');
     Route::get('applications/{application}/msdt-pdf', [\App\Http\Controllers\Seeker\MsdtController::class, 'exportPdf'])->name('applications.msdt-pdf');
     Route::get('applications/{application}/papi-pdf', [\App\Http\Controllers\Seeker\PapiController::class, 'exportPdf'])->name('applications.papi-pdf');
     Route::get('applications/{application}/disc-pdf', [\App\Http\Controllers\Seeker\DiscController::class, 'exportPdf'])->name('applications.disc-pdf');
-    Route::get('applications/{application}/all-psychological-pdf', [\App\Http\Controllers\Company\ApplicationController::class, 'downloadPsychologicalPdf'])->name('applications.all-psychological-pdf');
+    Route::get('applications/{application}/all-psychological-pdf', [PsychologicalPdfController::class, 'downloadAll'])->name('applications.all-psychological-pdf');
+    Route::get('kraepelin/{application}', [KraepelinController::class, 'exportPdf'])->name('kraepelin.show');
+
+    // Reports Operasional Rekrutmen
+    Route::get('reports/jobs', [\App\Http\Controllers\Admin\ReportController::class, 'jobs'])->name('reports.jobs');
+    Route::get('reports/applications', [\App\Http\Controllers\Admin\ReportController::class, 'applications'])->name('reports.applications');
+
+    // ------------------------------------------------------------------
+    // Superadmin Exclusive Routes (Kontrol Penuh Data Master & Sistem)
+    // ------------------------------------------------------------------
+    Route::middleware(['role:superadmin'])->group(function () {
+        // User Management (Seeker, Admin HR, Superadmin)
+        Route::resource('users', \App\Http\Controllers\Admin\UserController::class);
+        Route::post('users/{user}/toggle-status', [\App\Http\Controllers\Admin\UserController::class, 'toggleStatus'])->name('users.toggle-status');
+
+        // Master Kategori Pekerjaan
+        Route::resource('categories', \App\Http\Controllers\Admin\CategoryController::class);
+
+        // Identitas, Branding & Pengaturan Portal
+        Route::get('settings', [\App\Http\Controllers\Admin\SettingController::class, 'index'])->name('settings.index');
+        Route::post('settings', [\App\Http\Controllers\Admin\SettingController::class, 'update'])->name('settings.update');
+
+        // Laporan Pengguna Sistem
+        Route::get('reports/users', [\App\Http\Controllers\Admin\ReportController::class, 'users'])->name('reports.users');
+    });
 });
 
 // ------------------------------------------------------------------
@@ -151,8 +129,6 @@ Route::prefix('seeker')->name('seeker.')->middleware(['auth', 'verified', 'role:
     Route::get('/saved-jobs', [\App\Http\Controllers\Seeker\SavedJobController::class, 'index'])->name('saved-jobs.index');
 
     // ---------------- TES PSIKOLOGI ----------------
-
-    // Kraepelin Test (PERBAIKAN BUG 2: Menghapus route duplikat yang error)
     Route::prefix('kraepelin-test')->name('kraepelin.')->group(function () {
         Route::get('/{application}/instructions', [KraepelinController::class, 'showInstructions'])->name('instructions');
         Route::get('/{application}/start', [KraepelinController::class, 'startTest'])->name('start');
@@ -160,7 +136,6 @@ Route::prefix('seeker')->name('seeker.')->middleware(['auth', 'verified', 'role:
         Route::get('/{application}/completed', [KraepelinController::class, 'showCompleted'])->name('completed');
     });
 
-    // MSDT Test
     Route::prefix('msdt-test')->name('msdt.')->group(function () {
         Route::get('/{application}/instructions', [\App\Http\Controllers\Seeker\MsdtController::class, 'showInstructions'])->name('instructions');
         Route::get('/{application}/start', [\App\Http\Controllers\Seeker\MsdtController::class, 'startTest'])->name('start');
@@ -169,7 +144,6 @@ Route::prefix('seeker')->name('seeker.')->middleware(['auth', 'verified', 'role:
         Route::get('/{application}/completed', [\App\Http\Controllers\Seeker\MsdtController::class, 'showCompleted'])->name('completed');
     });
 
-    // Papi Kostick Test
     Route::prefix('papi-test')->name('papi.')->group(function () {
         Route::get('/{application}/instructions', [\App\Http\Controllers\Seeker\PapiController::class, 'showInstructions'])->name('instructions');
         Route::get('/{application}/start', [\App\Http\Controllers\Seeker\PapiController::class, 'startTest'])->name('start');
@@ -178,7 +152,6 @@ Route::prefix('seeker')->name('seeker.')->middleware(['auth', 'verified', 'role:
         Route::get('/{application}/completed', [\App\Http\Controllers\Seeker\PapiController::class, 'showCompleted'])->name('completed');
     });
 
-    // DISC Test
     Route::prefix('disc-test')->name('disc.')->group(function () {
         Route::get('/{application}/instructions', [\App\Http\Controllers\Seeker\DiscController::class, 'showInstructions'])->name('instructions');
         Route::get('/{application}/start', [\App\Http\Controllers\Seeker\DiscController::class, 'startTest'])->name('start');

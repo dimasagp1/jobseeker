@@ -64,14 +64,19 @@ class User extends Authenticatable
         return $query->where('is_active', true);
     }
 
+    public function scopeSuperAdmin($query)
+    {
+        return $query->where('role', 'superadmin');
+    }
+
     public function scopeAdmin($query)
     {
         return $query->where('role', 'admin');
     }
 
-    public function scopeCompany($query)
+    public function scopeStaff($query)
     {
-        return $query->where('role', 'company');
+        return $query->whereIn('role', ['superadmin', 'admin']);
     }
 
     public function scopeSeeker($query)
@@ -80,14 +85,19 @@ class User extends Authenticatable
     }
 
     // Check role methods
+    public function isSuperAdmin(): bool
+    {
+        return $this->role === 'superadmin';
+    }
+
     public function isAdmin(): bool
     {
         return $this->role === 'admin';
     }
 
-    public function isCompany(): bool
+    public function isStaff(): bool
     {
-        return $this->role === 'company';
+        return in_array($this->role, ['superadmin', 'admin'], true);
     }
 
     public function isSeeker(): bool

@@ -6,29 +6,43 @@ use App\Http\Controllers\Controller;
 use App\Models\JobCategory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class CategoryController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     */
-    public function index()
+    public function index(Request $request): Response
     {
-        $categories = JobCategory::withCount('jobs')->latest()->paginate(10);
-        return view('admin.categories.index', compact('categories'));
+        $query = JobCategory::withCount('jobs');
+        if ($request->filled('search')) {
+            $query->where('name', 'like', '%' . $request->search . '%');
+        }
+
+        $items = $query->latest()->paginate(12)->withQueryString()->through(fn ($cat) => [
+            'id' => $cat->id,
+            'name' => $cat->name,
+            'slug' => $cat->slug,
+            'description' => $cat->description,
+            'is_active' => (bool) $cat->is_active,
+            'usage_count' => $cat->jobs_count ?? 0,
+        ]);
+
+        return Inertia::render('Admin/Master/CrudIndex', [
+            'title' => 'Kategori Pekerjaan',
+            'subtitle' => 'Master bidang pekerjaan (eksklusif Superadmin).',
+            'endpoint' => '/admin/categories',
+            'usageLabel' => 'Lowongan',
+            'hasDescription' => true,
+            'items' => $items,
+            'filters' => $request->only(['search']),
+        ]);
     }
 
-    /**
-     * Show the form for creating a new resource.
-     */
     public function create()
     {
-        return view('admin.categories.create');
+        return redirect()->route('admin.categories.index');
     }
 
-    /**
-     * Store a newly created resource in storage.
-     */
     public function store(Request $request)
     {
         $validated = $request->validate([
@@ -38,23 +52,18 @@ class CategoryController extends Controller
         ]);
 
         $validated['slug'] = Str::slug($validated['name']);
+        $validated['is_active'] = $request->boolean('is_active', true);
 
         JobCategory::create($validated);
 
-        return redirect()->route('admin.categories.index')->with('success', 'Category created successfully.');
+        return redirect()->route('admin.categories.index')->with('success', 'Kategori berhasil ditambahkan.');
     }
 
-    /**
-     * Show the form for editing the specified resource.
-     */
     public function edit(JobCategory $category)
     {
-        return view('admin.categories.edit', compact('category'));
+        return redirect()->route('admin.categories.index');
     }
 
-    /**
-     * Update the specified resource in storage.
-     */
     public function update(Request $request, JobCategory $category)
     {
         $validated = $request->validate([
@@ -66,23 +75,21 @@ class CategoryController extends Controller
         if ($category->name !== $validated['name']) {
             $validated['slug'] = Str::slug($validated['name']);
         }
+        $validated['is_active'] = $request->boolean('is_active', true);
 
         $category->update($validated);
 
-        return redirect()->route('admin.categories.index')->with('success', 'Category updated successfully.');
+        return redirect()->route('admin.categories.index')->with('success', 'Kategori berhasil diperbarui.');
     }
 
-    /**
-     * Remove the specified resource from storage.
-     */
     public function destroy(JobCategory $category)
     {
         if ($category->jobs()->count() > 0) {
-            return back()->with('error', 'Cannot delete category with associated jobs.');
+            return back()->with('error', 'Kategori tidak dapat dihapus karena masih digunakan pada lowongan.');
         }
 
         $category->delete();
 
-        return redirect()->route('admin.categories.index')->with('success', 'Category deleted successfully.');
+        return redirect()->route('admin.categories.index')->with('success', 'Kategori berhasil dihapus.');
     }
 }

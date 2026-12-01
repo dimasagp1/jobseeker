@@ -16,7 +16,22 @@ class PsychologicalQuestion extends Model
         'option_b',
         'dimension_a',
         'dimension_b',
+        'question_text',
+        'dimension_p',
+        'dimension_k',
     ];
+
+    public static function ensureSeededFor(string $testType): void
+    {
+        if (!static::where('test_type', $testType)->exists()) {
+            app(\Database\Seeders\PsychologicalQuestionSeeder::class)->run();
+        }
+    }
+
+    public function scopeDisc($query)
+    {
+        return $query->where('test_type', 'disc');
+    }
 
     // Scope untuk mempermudah pengambilan soal berdasarkan jenis tes
     public function scopeMsdt($query)

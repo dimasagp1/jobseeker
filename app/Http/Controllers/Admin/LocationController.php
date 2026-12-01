@@ -6,29 +6,43 @@ use App\Http\Controllers\Controller;
 use App\Models\JobLocation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class LocationController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     */
-    public function index()
+    public function index(Request $request): Response
     {
-        $locations = JobLocation::withCount('jobs')->latest()->paginate(10);
-        return view('admin.locations.index', compact('locations'));
+        $query = JobLocation::withCount('jobs');
+        if ($request->filled('search')) {
+            $query->where('name', 'like', '%' . $request->search . '%');
+        }
+
+        $items = $query->latest()->paginate(12)->withQueryString()->through(fn ($loc) => [
+            'id' => $loc->id,
+            'name' => $loc->name,
+            'slug' => $loc->slug,
+            'description' => null,
+            'is_active' => (bool) $loc->is_active,
+            'usage_count' => $loc->jobs_count ?? 0,
+        ]);
+
+        return Inertia::render('Admin/Master/CrudIndex', [
+            'title' => 'Lokasi Penempatan',
+            'subtitle' => 'Master kota & wilayah penempatan kerja (akses Admin HR & Superadmin).',
+            'endpoint' => '/admin/locations',
+            'usageLabel' => 'Lowongan',
+            'hasDescription' => false,
+            'items' => $items,
+            'filters' => $request->only(['search']),
+        ]);
     }
 
-    /**
-     * Show the form for creating a new resource.
-     */
     public function create()
     {
-        return view('admin.locations.create');
+        return redirect()->route('admin.locations.index');
     }
 
-    /**
-     * Store a newly created resource in storage.
-     */
     public function store(Request $request)
     {
         $validated = $request->validate([
@@ -37,23 +51,18 @@ class LocationController extends Controller
         ]);
 
         $validated['slug'] = Str::slug($validated['name']);
+        $validated['is_active'] = $request->boolean('is_active', true);
 
         JobLocation::create($validated);
 
-        return redirect()->route('admin.locations.index')->with('success', 'Location created successfully.');
+        return redirect()->route('admin.locations.index')->with('success', 'Lokasi penempatan berhasil ditambahkan.');
     }
 
-    /**
-     * Show the form for editing the specified resource.
-     */
     public function edit(JobLocation $location)
     {
-        return view('admin.locations.edit', compact('location'));
+        return redirect()->route('admin.locations.index');
     }
 
-    /**
-     * Update the specified resource in storage.
-     */
     public function update(Request $request, JobLocation $location)
     {
         $validated = $request->validate([
@@ -64,23 +73,21 @@ class LocationController extends Controller
         if ($location->name !== $validated['name']) {
             $validated['slug'] = Str::slug($validated['name']);
         }
+        $validated['is_active'] = $request->boolean('is_active', true);
 
         $location->update($validated);
 
-        return redirect()->route('admin.locations.index')->with('success', 'Location updated successfully.');
+        return redirect()->route('admin.locations.index')->with('success', 'Lokasi penempatan berhasil diperbarui.');
     }
 
-    /**
-     * Remove the specified resource from storage.
-     */
     public function destroy(JobLocation $location)
     {
         if ($location->jobs()->count() > 0) {
-            return back()->with('error', 'Cannot delete location with associated jobs.');
+            return back()->with('error', 'Lokasi tidak dapat dihapus karena masih digunakan pada lowongan.');
         }
 
         $location->delete();
 
-        return redirect()->route('admin.locations.index')->with('success', 'Location deleted successfully.');
+        return redirect()->route('admin.locations.index')->with('success', 'Lokasi penempatan berhasil dihapus.');
     }
 }
