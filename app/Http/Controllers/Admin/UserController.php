@@ -40,7 +40,7 @@ class UserController extends Controller
                 'is_active' => (bool) $u->is_active,
                 'applications_count' => $u->applications_count ?? 0,
                 'phone' => $u->seekerProfile?->phone,
-                'city' => $u->seekerProfile?->city,
+                'city' => $u->seekerProfile?->home_location_details ?: $u->seekerProfile?->city,
                 'created_formatted' => $u->created_at?->translatedFormat('d M Y'),
             ]);
 

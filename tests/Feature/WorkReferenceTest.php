@@ -211,13 +211,13 @@ class WorkReferenceTest extends TestCase
                 ->component('Admin/Applications/Index')
                 ->where('applications.data.0.id', $application->id)
                 ->where('applications.data.0.questionnaire.has_answers', true)
-                ->where('applications.data.0.questionnaire.answered', 15)
-                ->where('applications.data.0.questionnaire.total', 15)
+                ->where('applications.data.0.questionnaire.answered', 16)
+                ->where('applications.data.0.questionnaire.total', 16)
                 ->where('applications.data.0.questionnaire.is_complete', true)
                 ->where('applications.data.0.references_count', 2)
             );
 
-        // Cek detail kuesioner, referensi (WA + Email), dan file surat lamaran pada Admin Show
+        // Cek detail kuesioner, referensi (WA + Email), alamat domisili, dan file surat lamaran pada Admin Show
         $this->actingAs($adminUser)
             ->get(route('admin.applications.show', $application))
             ->assertOk()
@@ -225,11 +225,15 @@ class WorkReferenceTest extends TestCase
                 ->component('Admin/Applications/Show')
                 ->where('application.has_cover_letter_file', true)
                 ->where('application.cover_letter_is_pdf', true)
+                ->where('application.candidate.address', 'Jl. Sudirman No. 10, RT 02/RW 03, Kec. Purbalingga, Kab. Purbalingga, Jawa Tengah')
                 ->where('application.questionnaire.has_answers', true)
-                ->where('application.questionnaire.answered', 15)
+                ->where('application.questionnaire.answered', 16)
+                ->where('application.questionnaire.total', 16)
                 ->where('application.questionnaire.is_complete', true)
                 ->where('application.questionnaire.readiness.4.display', 'Rp 7.000.000')
                 ->where('application.questionnaire.readiness.5.display', '8 / 10')
+                ->where('application.questionnaire.readiness.7.key', 'q16')
+                ->where('application.questionnaire.readiness.7.display', 'Jl. Sudirman No. 10, RT 02/RW 03, Kec. Purbalingga, Kab. Purbalingga, Jawa Tengah')
                 ->where('application.questionnaire.essays.0.display', 'Membangun sistem HRIS internal.')
                 ->has('application.references', 2)
                 ->where('application.references.0.full_name', 'Budi Santoso')
@@ -249,10 +253,48 @@ class WorkReferenceTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Seeker/Applications/Show')
                 ->where('application.questionnaire.has_answers', true)
-                ->where('application.questionnaire.answered', 15)
+                ->where('application.questionnaire.answered', 16)
+                ->where('application.questionnaire.readiness.7.display', 'Jl. Sudirman No. 10, RT 02/RW 03, Kec. Purbalingga, Kab. Purbalingga, Jawa Tengah')
                 ->has('application.references', 2)
                 ->where('application.references.0.full_name', 'Budi Santoso')
                 ->where('application.references.0.whatsapp_number', '081234567890')
+            );
+    }
+
+    public function test_seeker_can_update_domicile_address_in_profile_and_it_prefills_apply_form(): void
+    {
+        [$seeker, $job] = $this->createSeekerAndJobFixture();
+        $address = 'Jl. Merdeka Barat No. 45, Kel. Bancar, Kec. Purbalingga, Jawa Tengah';
+
+        $this->actingAs($seeker)
+            ->patch(route('seeker.profile.update'), [
+                'name' => $seeker->name,
+                'phone' => '081234567890',
+                'home_location_details' => 'Purbalingga, Jawa Tengah',
+                'address' => $address,
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('seeker_profiles', [
+            'user_id' => $seeker->id,
+            'home_location_details' => 'Purbalingga, Jawa Tengah',
+            'address' => $address,
+        ]);
+
+        $this->actingAs($seeker)
+            ->get(route('seeker.profile.edit'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Seeker/Profile/Edit')
+                ->where('profileData.address', $address)
+            );
+
+        $this->actingAs($seeker)
+            ->get(route('seeker.jobs.apply.form', $job))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Seeker/Jobs/Apply')
+                ->where('applicant.address', $address)
             );
     }
 
@@ -366,6 +408,7 @@ class WorkReferenceTest extends TestCase
             'q13' => 'Tertarik dengan visi perusahaan.',
             'q14' => 'Menjadi Tech Lead.',
             'q15' => now()->addDays(14)->toDateString(),
+            'q16' => 'Jl. Sudirman No. 10, RT 02/RW 03, Kec. Purbalingga, Kab. Purbalingga, Jawa Tengah',
         ];
     }
 }

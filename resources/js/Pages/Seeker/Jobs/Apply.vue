@@ -10,8 +10,8 @@ const props = defineProps({
     referenceTypes: { type: Array, default: () => [] },
 });
 
-const QUESTION_KEYS = ['q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7', 'q8', 'q9', 'q10', 'q11', 'q12', 'q13', 'q14', 'q15'];
-const DEFAULT_QUESTIONS = {
+const QUESTION_KEYS = ['q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7', 'q8', 'q9', 'q10', 'q11', 'q12', 'q13', 'q14', 'q15', 'q16'];
+const createDefaultQuestions = () => ({
     q1: 'Ya',
     q2: 'Ya',
     q3: 'Ya',
@@ -27,7 +27,8 @@ const DEFAULT_QUESTIONS = {
     q13: '',
     q14: '',
     q15: '',
-};
+    q16: props.applicant?.address || '',
+});
 
 const page = usePage();
 const storageKey = `job_apply_draft_u${page.props.auth?.user?.id || 'guest'}_j${props.job.id}`;
@@ -58,7 +59,7 @@ const form = useForm({
     use_existing_resume: props.applicant.has_resume,
     resume: null,
     cover_letter_file: null,
-    ...DEFAULT_QUESTIONS,
+    ...createDefaultQuestions(),
     references: props.referenceTypes.length ? [createEmptyReference()] : [],
 });
 
@@ -186,7 +187,7 @@ function resetDraft() {
     form.use_existing_resume = props.applicant.has_resume;
     form.resume = null;
     form.cover_letter_file = null;
-    Object.assign(form, DEFAULT_QUESTIONS);
+    Object.assign(form, createDefaultQuestions());
     form.references = props.referenceTypes.length ? [createEmptyReference()] : [];
     step.value = 1;
     nextTick(() => {
@@ -471,27 +472,37 @@ function submit() {
                             <label class="mb-1 block font-medium">7. Tanggal tercepat bisa mulai bekerja</label>
                             <input v-model="form.q15" type="date" required class="h-9 w-full rounded-md border-zinc-300 bg-white px-3 text-xs dark:border-zinc-700 dark:bg-zinc-900 sm:w-64" />
                         </div>
+                        <div class="sm:col-span-2">
+                            <label class="mb-1 block font-medium">8. Alamat Domisili Saat Ini</label>
+                            <textarea
+                                v-model="form.q16"
+                                rows="2"
+                                required
+                                placeholder="Tuliskan alamat tempat tinggal saat ini (Jalan, RT/RW, Desa/Kelurahan, Kecamatan, Kab/Kota, Provinsi)"
+                                class="w-full rounded-md border-zinc-300 bg-white px-3 py-2 text-xs dark:border-zinc-700 dark:bg-zinc-900"
+                            />
+                        </div>
                     </div>
 
                     <h2 class="border-b border-zinc-200 pb-2 pt-2 text-sm font-semibold dark:border-zinc-800">Bagian II: Esai Singkat</h2>
                     <div class="space-y-3">
-                        <div><label class="mb-1 block font-medium">8. Pencapaian terbesar karier/pendidikan Anda</label><textarea v-model="form.q7" rows="2" required class="w-full rounded-md border-zinc-300 bg-white px-3 py-2 text-xs dark:border-zinc-700 dark:bg-zinc-900" /></div>
-                        <div><label class="mb-1 block font-medium">9. Satu keahlian spesifik paling relevan untuk posisi ini</label><input v-model="form.q8" type="text" required class="h-9 w-full rounded-md border-zinc-300 bg-white px-3 text-xs dark:border-zinc-700 dark:bg-zinc-900" /></div>
+                        <div><label class="mb-1 block font-medium">9. Pencapaian terbesar karier/pendidikan Anda</label><textarea v-model="form.q7" rows="2" required class="w-full rounded-md border-zinc-300 bg-white px-3 py-2 text-xs dark:border-zinc-700 dark:bg-zinc-900" /></div>
+                        <div><label class="mb-1 block font-medium">10. Satu keahlian spesifik paling relevan untuk posisi ini</label><input v-model="form.q8" type="text" required class="h-9 w-full rounded-md border-zinc-300 bg-white px-3 text-xs dark:border-zinc-700 dark:bg-zinc-900" /></div>
                         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                             <div>
-                                <label class="mb-1 block font-medium">10. Preferensi gaya kerja</label>
+                                <label class="mb-1 block font-medium">11. Preferensi gaya kerja</label>
                                 <select v-model="form.q9" required class="h-9 w-full rounded-md border-zinc-300 bg-white text-xs dark:border-zinc-700 dark:bg-zinc-900">
                                     <option value="Mandiri">Mandiri</option>
                                     <option value="Kolaborasi Tim">Kolaborasi Tim</option>
                                     <option value="Fleksibel">Fleksibel</option>
                                 </select>
                             </div>
-                            <div><label class="mb-1 block font-medium">11. Budaya kerja yang memotivasi Anda</label><input v-model="form.q10" type="text" required class="h-9 w-full rounded-md border-zinc-300 bg-white px-3 text-xs dark:border-zinc-700 dark:bg-zinc-900" /></div>
+                            <div><label class="mb-1 block font-medium">12. Budaya kerja yang memotivasi Anda</label><input v-model="form.q10" type="text" required class="h-9 w-full rounded-md border-zinc-300 bg-white px-3 text-xs dark:border-zinc-700 dark:bg-zinc-900" /></div>
                         </div>
-                        <div><label class="mb-1 block font-medium">12. Cara menyikapi kritik dari atasan</label><textarea v-model="form.q11" rows="2" required class="w-full rounded-md border-zinc-300 bg-white px-3 py-2 text-xs dark:border-zinc-700 dark:bg-zinc-900" /></div>
-                        <div><label class="mb-1 block font-medium">13. Pengalaman menghadapi perbedaan pendapat dalam tim</label><textarea v-model="form.q12" rows="2" required class="w-full rounded-md border-zinc-300 bg-white px-3 py-2 text-xs dark:border-zinc-700 dark:bg-zinc-900" /></div>
-                        <div><label class="mb-1 block font-medium">14. Mengapa tertarik melamar di perusahaan kami?</label><textarea v-model="form.q13" rows="2" required class="w-full rounded-md border-zinc-300 bg-white px-3 py-2 text-xs dark:border-zinc-700 dark:bg-zinc-900" /></div>
-                        <div><label class="mb-1 block font-medium">15. Target karier Anda dalam 1–3 tahun ke depan</label><input v-model="form.q14" type="text" required class="h-9 w-full rounded-md border-zinc-300 bg-white px-3 text-xs dark:border-zinc-700 dark:bg-zinc-900" /></div>
+                        <div><label class="mb-1 block font-medium">13. Cara menyikapi kritik dari atasan</label><textarea v-model="form.q11" rows="2" required class="w-full rounded-md border-zinc-300 bg-white px-3 py-2 text-xs dark:border-zinc-700 dark:bg-zinc-900" /></div>
+                        <div><label class="mb-1 block font-medium">14. Pengalaman menghadapi perbedaan pendapat dalam tim</label><textarea v-model="form.q12" rows="2" required class="w-full rounded-md border-zinc-300 bg-white px-3 py-2 text-xs dark:border-zinc-700 dark:bg-zinc-900" /></div>
+                        <div><label class="mb-1 block font-medium">15. Mengapa tertarik melamar di perusahaan kami?</label><textarea v-model="form.q13" rows="2" required class="w-full rounded-md border-zinc-300 bg-white px-3 py-2 text-xs dark:border-zinc-700 dark:bg-zinc-900" /></div>
+                        <div><label class="mb-1 block font-medium">16. Target karier Anda dalam 1–3 tahun ke depan</label><input v-model="form.q14" type="text" required class="h-9 w-full rounded-md border-zinc-300 bg-white px-3 text-xs dark:border-zinc-700 dark:bg-zinc-900" /></div>
                     </div>
 
                     <!-- References -->
@@ -531,6 +542,7 @@ function submit() {
                     <dl class="divide-y divide-zinc-200 rounded-md border border-zinc-200 p-4 dark:divide-zinc-800 dark:border-zinc-800">
                         <div class="flex justify-between py-2 first:pt-0"><dt class="text-zinc-500">Posisi</dt><dd class="font-semibold">{{ job.title }}</dd></div>
                         <div class="flex justify-between py-2"><dt class="text-zinc-500">Dokumen CV</dt><dd class="font-medium">{{ form.use_existing_resume ? applicant.resume_filename : (form.resume?.name || 'Belum dipilih') }}</dd></div>
+                        <div class="flex justify-between gap-4 py-2"><dt class="shrink-0 text-zinc-500">Alamat Domisili</dt><dd class="text-right font-medium">{{ form.q16 || '-' }}</dd></div>
                         <div class="flex justify-between py-2"><dt class="text-zinc-500">Ekspektasi Gaji</dt><dd class="font-medium tabular-nums">Rp {{ Number(form.q5 || 0).toLocaleString('id-ID') }}</dd></div>
                         <div class="flex justify-between py-2 last:pb-0"><dt class="text-zinc-500">Jumlah Referensi</dt><dd class="font-medium">{{ form.references.length }} kontak</dd></div>
                     </dl>

@@ -26,6 +26,7 @@ const bioForm = useForm({
     name: props.profileData.name,
     phone: props.profileData.phone,
     home_location_details: props.profileData.home_location_details,
+    address: props.profileData.address,
     date_of_birth: props.profileData.date_of_birth,
     gender: props.profileData.gender,
     linkedin_url: props.profileData.linkedin_url,
@@ -205,8 +206,19 @@ function delSkill(id) {
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div><label class="mb-1 block font-medium">Nama Lengkap</label><input v-model="bioForm.name" :disabled="isLocked" type="text" class="h-9 w-full rounded-md border-zinc-300 bg-white px-3 text-sm dark:border-zinc-700 dark:bg-zinc-900" /></div>
                     <div><label class="mb-1 block font-medium">Nomor Telepon / WhatsApp</label><input v-model="bioForm.phone" :disabled="isLocked" type="text" class="h-9 w-full rounded-md border-zinc-300 bg-white px-3 text-sm dark:border-zinc-700 dark:bg-zinc-900" /></div>
-                    <div><label class="mb-1 block font-medium">Domisili Lengkap</label><input v-model="bioForm.home_location_details" :disabled="isLocked" type="text" class="h-9 w-full rounded-md border-zinc-300 bg-white px-3 text-sm dark:border-zinc-700 dark:bg-zinc-900" /></div>
+                    <div><label class="mb-1 block font-medium">Kota / Wilayah Domisili</label><input v-model="bioForm.home_location_details" :disabled="isLocked" type="text" placeholder="Contoh: Purbalingga, Jawa Tengah" class="h-9 w-full rounded-md border-zinc-300 bg-white px-3 text-sm dark:border-zinc-700 dark:bg-zinc-900" /></div>
                     <div><label class="mb-1 block font-medium">Tanggal Lahir</label><input v-model="bioForm.date_of_birth" :disabled="isLocked" type="date" class="h-9 w-full rounded-md border-zinc-300 bg-white px-3 text-sm dark:border-zinc-700 dark:bg-zinc-900" /></div>
+                    <div class="sm:col-span-2">
+                        <label class="mb-1 block font-medium">Alamat Domisili</label>
+                        <textarea
+                            v-model="bioForm.address"
+                            :disabled="isLocked"
+                            rows="2"
+                            placeholder="Alamat tempat tinggal saat ini (Jalan, RT/RW, Desa/Kelurahan, Kecamatan, Kab/Kota, Provinsi)"
+                            class="w-full rounded-md border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+                        />
+                        <p v-if="bioForm.errors.address" class="mt-1 text-[11px] font-medium text-rose-600">{{ bioForm.errors.address }}</p>
+                    </div>
                     <div>
                         <label class="mb-1 block font-medium">Jenis Kelamin</label>
                         <select v-model="bioForm.gender" :disabled="isLocked" class="h-9 w-full rounded-md border-zinc-300 bg-white px-3 text-sm dark:border-zinc-700 dark:bg-zinc-900">

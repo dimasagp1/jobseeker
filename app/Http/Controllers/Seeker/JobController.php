@@ -176,6 +176,7 @@ class JobController extends Controller
             'applicant' => [
                 'name' => $user->name,
                 'email' => $user->email,
+                'address' => $profile?->address ?: ($profile?->home_location_details ?? ''),
                 'has_resume' => (bool) $profile?->resume_path,
                 'resume_filename' => $profile?->resume_filename ?? 'CV_Profil.pdf',
             ],
@@ -228,6 +229,7 @@ class JobController extends Controller
             'q1' => 'required', 'q2' => 'required', 'q3' => 'required', 'q4' => 'required', 'q5' => 'required|numeric',
             'q6' => 'required', 'q7' => 'required', 'q8' => 'required', 'q9' => 'required', 'q10' => 'required',
             'q11' => 'required', 'q12' => 'required', 'q13' => 'required', 'q14' => 'required', 'q15' => 'required|date',
+            'q16' => 'required|string|max:1000',
         ];
 
         $hasRefTable = Schema::hasTable('reference_types')
@@ -254,6 +256,7 @@ class JobController extends Controller
             'q13.required' => 'Jawaban motivasi melamar wajib diisi.',
             'q14.required' => 'Jawaban target karier wajib diisi.',
             'q15.required' => 'Tanggal tercepat mulai bekerja wajib diisi.',
+            'q16.required' => 'Alamat domisili saat ini wajib diisi.',
             'references.required' => 'Minimal satu data referensi kerja wajib diisi.',
             'references.*.full_name.required' => 'Nama lengkap referensi wajib diisi.',
             'references.*.relationship.required' => 'Hubungan dengan referensi wajib diisi.',
@@ -273,9 +276,14 @@ class JobController extends Controller
             ? $request->file('cover_letter_file')->store('cover_letters', 'public')
             : null;
 
-        $answers = $request->only(['q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7', 'q8', 'q9', 'q10', 'q11', 'q12', 'q13', 'q14', 'q15']);
+        $answers = $request->only(['q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7', 'q8', 'q9', 'q10', 'q11', 'q12', 'q13', 'q14', 'q15', 'q16']);
+        $answers['q16'] = trim((string) ($answers['q16'] ?? ''));
 
-        $application = DB::transaction(function () use ($user, $job, $cvPath, $clPath, $answers, $validated, $hasRefTable) {
+        $application = DB::transaction(function () use ($user, $profile, $job, $cvPath, $clPath, $answers, $validated, $hasRefTable) {
+            if ($profile && blank($profile->address) && $answers['q16'] !== '') {
+                $profile->update(['address' => $answers['q16']]);
+            }
+
             $application = $user->applications()->create([
                 'job_id' => $job->id,
                 'cv_path' => $cvPath,

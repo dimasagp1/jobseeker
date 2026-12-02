@@ -1,5 +1,5 @@
 <script setup>
-import { Calendar, CheckCircle2, ClipboardList, XCircle } from 'lucide-vue-next';
+import { Calendar, CheckCircle2, ClipboardList, MapPin, XCircle } from 'lucide-vue-next';
 
 defineProps({
     questionnaire: {
@@ -7,7 +7,7 @@ defineProps({
         default: () => ({
             has_answers: false,
             answered: 0,
-            total: 15,
+            total: 16,
             is_complete: false,
             readiness: [],
             essays: [],
@@ -43,7 +43,7 @@ const isPositiveAnswer = (raw) => String(raw ?? '').trim().toLowerCase() === 'ya
                     ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-300'
                     : 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950/60 dark:text-amber-300'"
             >
-                {{ questionnaire.is_complete ? 'Lengkap (15/15)' : `Sebagian (${questionnaire.answered}/${questionnaire.total})` }}
+                {{ questionnaire.is_complete ? `Lengkap (${questionnaire.answered}/${questionnaire.total})` : `Sebagian (${questionnaire.answered}/${questionnaire.total})` }}
             </span>
         </div>
 
@@ -57,7 +57,7 @@ const isPositiveAnswer = (raw) => String(raw ?? '').trim().toLowerCase() === 'ya
                     v-for="item in questionnaire.readiness"
                     :key="item.key"
                     class="rounded-lg border border-zinc-200 bg-white p-3.5 dark:border-zinc-800 dark:bg-zinc-900/40"
-                    :class="item.key === 'q15' ? 'sm:col-span-2' : ''"
+                    :class="item.key === 'q15' || item.key === 'q16' ? 'sm:col-span-2' : ''"
                 >
                     <p class="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
                         {{ item.number }}. {{ item.label }}
@@ -110,6 +110,14 @@ const isPositiveAnswer = (raw) => String(raw ?? '').trim().toLowerCase() === 'ya
                                 <Calendar class="h-3.5 w-3.5 text-brand-fg" />
                                 {{ item.display }}
                             </span>
+                        </template>
+
+                        <!-- Alamat Domisili -->
+                        <template v-else-if="item.type === 'address'">
+                            <div class="flex items-start gap-2 text-zinc-900 dark:text-zinc-100">
+                                <MapPin class="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-fg" />
+                                <p class="whitespace-pre-line font-medium leading-relaxed">{{ item.display }}</p>
+                            </div>
                         </template>
 
                         <template v-else>

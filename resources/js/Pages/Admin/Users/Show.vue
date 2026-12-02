@@ -36,8 +36,12 @@ defineProps({
 
                 <dl v-if="candidate.profile" class="mt-5 grid grid-cols-1 gap-4 border-t border-zinc-200 pt-5 dark:border-zinc-800 sm:grid-cols-3">
                     <div><dt class="text-zinc-500">Telepon</dt><dd class="mt-1 font-medium">{{ candidate.profile.phone || '-' }}</dd></div>
-                    <div><dt class="text-zinc-500">Domisili</dt><dd class="mt-1 font-medium">{{ candidate.profile.home_location_details || candidate.profile.city || '-' }}</dd></div>
+                    <div><dt class="text-zinc-500">Kota / Wilayah Domisili</dt><dd class="mt-1 font-medium">{{ candidate.profile.home_location_details || candidate.profile.city || '-' }}</dd></div>
                     <div><dt class="text-zinc-500">Pendidikan</dt><dd class="mt-1 font-medium uppercase">{{ candidate.profile.education_level || '-' }}</dd></div>
+                    <div class="sm:col-span-3">
+                        <dt class="text-zinc-500">Alamat Domisili</dt>
+                        <dd class="mt-1 whitespace-pre-line font-medium text-zinc-800 dark:text-zinc-200">{{ candidate.profile.address || '-' }}</dd>
+                    </div>
                 </dl>
 
                 <div v-if="candidate.profile?.summary" class="mt-4 border-t border-zinc-200 pt-4 dark:border-zinc-800">

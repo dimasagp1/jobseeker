@@ -8,7 +8,7 @@ use Illuminate\Support\Collection;
 
 class ApplicationQuestionnaireFormatter
 {
-    public const TOTAL_QUESTIONS = 15;
+    public const TOTAL_QUESTIONS = 16;
 
     /**
      * Daftar definisi kuesioner pelamar sesuai urutan pada formulir lamaran.
@@ -25,15 +25,16 @@ class ApplicationQuestionnaireFormatter
             ['key' => 'q5', 'number' => 5, 'section' => 'readiness', 'label' => 'Ekspektasi Gaji Bulanan', 'type' => 'currency'],
             ['key' => 'q6', 'number' => 6, 'section' => 'readiness', 'label' => 'Tingkat Keahlian Teknis (1–10)', 'type' => 'rating'],
             ['key' => 'q15', 'number' => 7, 'section' => 'readiness', 'label' => 'Tanggal tercepat bisa mulai bekerja', 'type' => 'date'],
+            ['key' => 'q16', 'number' => 8, 'section' => 'readiness', 'label' => 'Alamat Domisili Saat Ini', 'type' => 'address'],
 
-            ['key' => 'q7', 'number' => 8, 'section' => 'essay', 'label' => 'Pencapaian terbesar karier/pendidikan Anda', 'type' => 'essay'],
-            ['key' => 'q8', 'number' => 9, 'section' => 'essay', 'label' => 'Satu keahlian spesifik paling relevan untuk posisi ini', 'type' => 'text'],
-            ['key' => 'q9', 'number' => 10, 'section' => 'essay', 'label' => 'Preferensi gaya kerja', 'type' => 'badge'],
-            ['key' => 'q10', 'number' => 11, 'section' => 'essay', 'label' => 'Budaya kerja yang memotivasi Anda', 'type' => 'text'],
-            ['key' => 'q11', 'number' => 12, 'section' => 'essay', 'label' => 'Cara menyikapi kritik dari atasan', 'type' => 'essay'],
-            ['key' => 'q12', 'number' => 13, 'section' => 'essay', 'label' => 'Pengalaman menghadapi perbedaan pendapat dalam tim', 'type' => 'essay'],
-            ['key' => 'q13', 'number' => 14, 'section' => 'essay', 'label' => 'Mengapa tertarik melamar di perusahaan kami?', 'type' => 'essay'],
-            ['key' => 'q14', 'number' => 15, 'section' => 'essay', 'label' => 'Target karier Anda dalam 1–3 tahun ke depan', 'type' => 'text'],
+            ['key' => 'q7', 'number' => 9, 'section' => 'essay', 'label' => 'Pencapaian terbesar karier/pendidikan Anda', 'type' => 'essay'],
+            ['key' => 'q8', 'number' => 10, 'section' => 'essay', 'label' => 'Satu keahlian spesifik paling relevan untuk posisi ini', 'type' => 'text'],
+            ['key' => 'q9', 'number' => 11, 'section' => 'essay', 'label' => 'Preferensi gaya kerja', 'type' => 'badge'],
+            ['key' => 'q10', 'number' => 12, 'section' => 'essay', 'label' => 'Budaya kerja yang memotivasi Anda', 'type' => 'text'],
+            ['key' => 'q11', 'number' => 13, 'section' => 'essay', 'label' => 'Cara menyikapi kritik dari atasan', 'type' => 'essay'],
+            ['key' => 'q12', 'number' => 14, 'section' => 'essay', 'label' => 'Pengalaman menghadapi perbedaan pendapat dalam tim', 'type' => 'essay'],
+            ['key' => 'q13', 'number' => 15, 'section' => 'essay', 'label' => 'Mengapa tertarik melamar di perusahaan kami?', 'type' => 'essay'],
+            ['key' => 'q14', 'number' => 16, 'section' => 'essay', 'label' => 'Target karier Anda dalam 1–3 tahun ke depan', 'type' => 'text'],
         ];
     }
 

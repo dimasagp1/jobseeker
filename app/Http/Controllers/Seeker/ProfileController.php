@@ -38,7 +38,7 @@ class ProfileController extends Controller
 
         if ($user->avatar) $points++;
         if ($profile->summary) $points++;
-        if ($profile->phone && $profile->home_location_details) $points++;
+        if ($profile->phone && ($profile->address || $profile->home_location_details)) $points++;
         if ($profile->experiences->count() > 0 || $profile->educations->count() > 0) $points++;
         if ($profile->resume_path) $points++;
 
@@ -57,6 +57,7 @@ class ProfileController extends Controller
                 'avatar_url' => $user->avatar ? asset('storage/' . $user->avatar) : null,
                 'phone' => $profile->phone ?? '',
                 'home_location_details' => $profile->home_location_details ?? '',
+                'address' => $profile->address ?? '',
                 'date_of_birth' => $profile->birth_date ? \Carbon\Carbon::parse($profile->birth_date)->format('Y-m-d') : '',
                 'gender' => $genderLabel,
                 'linkedin_url' => $profile->linkedin_url ?? '',
@@ -105,6 +106,7 @@ class ProfileController extends Controller
             'avatar'                => 'nullable|image|mimes:jpeg,png,jpg,webp|max:4096',
             'phone'                 => 'nullable|string|max:20',
             'home_location_details' => 'nullable|string|max:255',
+            'address'               => 'nullable|string|max:1000',
             'date_of_birth'         => 'nullable|date',
             'gender'                => 'nullable|string|in:Laki-laki,Perempuan',
             'linkedin_url'          => 'nullable|url|max:255',
@@ -144,6 +146,7 @@ class ProfileController extends Controller
         // Identitas Dasar
         if ($request->has('phone')) $profile->phone = $request->phone;
         if ($request->has('home_location_details')) $profile->home_location_details = $request->home_location_details;
+        if ($request->has('address')) $profile->address = $request->address;
         if ($request->has('date_of_birth')) $profile->birth_date = $request->date_of_birth;
         if ($request->has('linkedin_url')) $profile->linkedin_url = $request->linkedin_url;
         if ($request->has('expected_salary')) $profile->expected_salary = $request->expected_salary;

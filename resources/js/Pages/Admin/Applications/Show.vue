@@ -177,8 +177,12 @@ function updateStatus() {
                     <div v-else class="space-y-6 print:hidden">
                         <dl class="grid grid-cols-1 gap-3 sm:grid-cols-3">
                             <div><dt class="text-zinc-500">Telepon</dt><dd class="mt-0.5 font-medium text-zinc-900 dark:text-zinc-100">{{ application.candidate.phone }}</dd></div>
-                            <div><dt class="text-zinc-500">Domisili</dt><dd class="mt-0.5 font-medium text-zinc-900 dark:text-zinc-100">{{ application.candidate.city }}</dd></div>
+                            <div><dt class="text-zinc-500">Kota / Wilayah Domisili</dt><dd class="mt-0.5 font-medium text-zinc-900 dark:text-zinc-100">{{ application.candidate.city }}</dd></div>
                             <div><dt class="text-zinc-500">Pendidikan</dt><dd class="mt-0.5 font-medium uppercase text-zinc-900 dark:text-zinc-100">{{ application.candidate.education_level }}</dd></div>
+                            <div class="sm:col-span-3">
+                                <dt class="text-zinc-500">Alamat Domisili</dt>
+                                <dd class="mt-0.5 whitespace-pre-line font-medium text-zinc-900 dark:text-zinc-100">{{ application.candidate.address || '-' }}</dd>
+                            </div>
                         </dl>
 
                         <div v-if="application.candidate.summary" class="border-t border-zinc-200 pt-4 dark:border-zinc-800">
