@@ -8,6 +8,7 @@ use App\Models\Job;
 use App\Models\JobApplication;
 use App\Models\User;
 use App\Services\ApplicationQuestionnaireFormatter;
+use App\Services\CandidateProfileFormatter;
 use App\Services\PsychologicalReportFormatter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -155,44 +156,6 @@ class ApplicationController extends Controller
             ? $application->kraepelinTest
             : null;
 
-        $profile = $application->user?->seekerProfile;
-        $experiences = $profile?->experiences
-            ? $profile->experiences->map(fn ($exp) => [
-                'id' => $exp->id,
-                'job_title' => $exp->job_title,
-                'company_name' => $exp->company_name,
-                'location' => $exp->location,
-                'period' => trim(
-                    ($exp->start_date?->translatedFormat('M Y') ?? '-')
-                    . ' – '
-                    . ($exp->end_date ? $exp->end_date->translatedFormat('M Y') : 'Sekarang')
-                ),
-                'description' => $exp->description,
-            ])->values()->all()
-            : [];
-
-        $educations = $profile?->educations
-            ? $profile->educations->map(fn ($edu) => [
-                'id' => $edu->id,
-                'institution' => $edu->institution,
-                'degree' => $edu->degree,
-                'field_of_study' => $edu->field_of_study,
-                'period' => trim(
-                    ($edu->start_date?->format('Y') ?? '-')
-                    . ' – '
-                    . ($edu->end_date ? $edu->end_date->format('Y') : 'Sekarang')
-                ),
-            ])->values()->all()
-            : [];
-
-        $skills = ($profile && $profile->relationLoaded('skills'))
-            ? $profile->getRelation('skills')->map(fn ($skill) => [
-                'id' => $skill->id,
-                'skill_name' => $skill->skill_name,
-                'proficiency_level' => $skill->proficiency_level,
-            ])->values()->all()
-            : [];
-
         return Inertia::render('Admin/Applications/Show', [
             'application' => [
                 'id' => $application->id,
@@ -215,19 +178,7 @@ class ApplicationController extends Controller
                     'title' => $application->job?->title ?? 'Lowongan Dihapus',
                     'location' => $application->job?->location?->name ?? '-',
                 ],
-                'candidate' => [
-                    'name' => $application->user?->name ?? 'Kandidat',
-                    'email' => $application->user?->email ?? '-',
-                    'avatar_url' => $application->user?->avatar ? asset('storage/' . $application->user->avatar) : null,
-                    'phone' => $profile?->phone ?? '-',
-                    'city' => $profile?->home_location_details ?: ($profile?->city ?: '-'),
-                    'address' => $profile?->address ?: null,
-                    'education_level' => $profile?->education_level ?? '-',
-                    'summary' => $profile?->summary ?: ($profile?->bio ?: null),
-                    'experiences' => $experiences,
-                    'educations' => $educations,
-                    'skills' => $skills,
-                ],
+                'candidate' => CandidateProfileFormatter::format($application->user),
                 'questionnaire' => ApplicationQuestionnaireFormatter::format($application->answers),
                 'references' => $application->relationLoaded('references')
                     ? ApplicationQuestionnaireFormatter::formatReferences($application->references)

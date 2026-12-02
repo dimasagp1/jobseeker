@@ -263,7 +263,8 @@ class WorkReferenceTest extends TestCase
 
     public function test_seeker_can_update_domicile_address_in_profile_and_it_prefills_apply_form(): void
     {
-        [$seeker, $job] = $this->createSeekerAndJobFixture();
+        [$seeker, $job, $adminUser] = $this->createSeekerAndJobFixture(withAdmin: true);
+        $superadmin = User::factory()->create(['role' => 'superadmin', 'is_active' => true]);
         $address = 'Jl. Merdeka Barat No. 45, Kel. Bancar, Kec. Purbalingga, Jawa Tengah';
 
         $this->actingAs($seeker)
@@ -272,13 +273,38 @@ class WorkReferenceTest extends TestCase
                 'phone' => '081234567890',
                 'home_location_details' => 'Purbalingga, Jawa Tengah',
                 'address' => $address,
+                'date_of_birth' => '1998-05-12',
+                'gender' => 'Laki-laki',
+                'expected_salary' => '6500000',
+                'about' => 'Ringkasan diri pelamar untuk verifikasi penuh di admin.',
             ])
             ->assertRedirect();
+
+        $profile = $seeker->seekerProfile()->firstOrFail();
+        $profile->experiences()->create([
+            'job_title' => 'Staff QA',
+            'company_name' => 'PT Herba Nusantara',
+            'start_date' => '2022-01-01',
+            'end_date' => '2024-06-01',
+            'description' => 'Memastikan standar mutu produksi.',
+        ]);
+        $profile->educations()->create([
+            'institution' => 'Universitas Jenderal Soedirman',
+            'degree' => 'S1',
+            'field_of_study' => 'Farmasi',
+            'start_date' => '2016-08-01',
+            'end_date' => '2020-07-01',
+        ]);
+        $profile->skills()->create([
+            'skill_name' => 'GMP Compliance',
+            'proficiency_level' => 'advanced',
+        ]);
 
         $this->assertDatabaseHas('seeker_profiles', [
             'user_id' => $seeker->id,
             'home_location_details' => 'Purbalingga, Jawa Tengah',
             'address' => $address,
+            'gender' => 'male',
         ]);
 
         $this->actingAs($seeker)
@@ -295,6 +321,48 @@ class WorkReferenceTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Seeker/Jobs/Apply')
                 ->where('applicant.address', $address)
+            );
+
+        // Pastikan seluruh profil pelamar tampil penuh di Admin Manajemen Pengguna (Users/Show)
+        $this->actingAs($superadmin)
+            ->get(route('admin.users.show', $seeker))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Admin/Users/Show')
+                ->where('candidate.phone', '081234567890')
+                ->where('candidate.whatsapp_url', 'https://wa.me/6281234567890')
+                ->where('candidate.city', 'Purbalingga, Jawa Tengah')
+                ->where('candidate.address', $address)
+                ->where('candidate.gender_label', 'Laki-laki')
+                ->where('candidate.education_level', 'S1')
+                ->where('candidate.expected_salary_formatted', 'Rp 6.500.000')
+                ->where('candidate.summary', 'Ringkasan diri pelamar untuk verifikasi penuh di admin.')
+                ->where('candidate.experiences.0.job_title', 'Staff QA')
+                ->where('candidate.educations.0.institution', 'Universitas Jenderal Soedirman')
+                ->where('candidate.skills.0.skill_name', 'GMP Compliance')
+                ->where('candidate.skills.0.proficiency_level', 'Mahir')
+            );
+
+        // Pastikan profil lengkap juga tampil penuh di Admin Review Lamaran (Applications/Show)
+        $app = JobApplication::create([
+            'job_id' => $job->id,
+            'user_id' => $seeker->id,
+            'cv_path' => 'resumes/test-cv.pdf',
+            'status' => 'pending',
+        ]);
+
+        $this->actingAs($adminUser)
+            ->get(route('admin.applications.show', $app))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Admin/Applications/Show')
+                ->where('application.candidate.gender_label', 'Laki-laki')
+                ->where('application.candidate.education_level', 'S1')
+                ->where('application.candidate.expected_salary_formatted', 'Rp 6.500.000')
+                ->where('application.candidate.address', $address)
+                ->where('application.candidate.experiences.0.job_title', 'Staff QA')
+                ->where('application.candidate.educations.0.institution', 'Universitas Jenderal Soedirman')
+                ->where('application.candidate.skills.0.proficiency_level', 'Mahir')
             );
     }
 

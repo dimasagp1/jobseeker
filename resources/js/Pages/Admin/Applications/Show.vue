@@ -3,19 +3,17 @@ import { ref } from 'vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import {
     ArrowLeft,
-    Briefcase,
     Download,
     ExternalLink,
     FileText,
-    GraduationCap,
     Mail,
     MessageCircle,
-    Sparkles,
     Users,
 } from 'lucide-vue-next';
 import WorkspaceLayout from '@/Layouts/WorkspaceLayout.vue';
 import PsychologicalReportView from '@/Components/PsychologicalReportView.vue';
 import ApplicationQuestionnaireView from '@/Components/ApplicationQuestionnaireView.vue';
+import CandidateProfileDetails from '@/Components/CandidateProfileDetails.vue';
 import UserAvatar from '@/Components/UserAvatar.vue';
 
 const props = defineProps({
@@ -175,77 +173,7 @@ function updateStatus() {
 
                     <!-- Tab 3: Profile, CV & References -->
                     <div v-else class="space-y-6 print:hidden">
-                        <dl class="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                            <div><dt class="text-zinc-500">Telepon</dt><dd class="mt-0.5 font-medium text-zinc-900 dark:text-zinc-100">{{ application.candidate.phone }}</dd></div>
-                            <div><dt class="text-zinc-500">Kota / Wilayah Domisili</dt><dd class="mt-0.5 font-medium text-zinc-900 dark:text-zinc-100">{{ application.candidate.city }}</dd></div>
-                            <div><dt class="text-zinc-500">Pendidikan</dt><dd class="mt-0.5 font-medium uppercase text-zinc-900 dark:text-zinc-100">{{ application.candidate.education_level }}</dd></div>
-                            <div class="sm:col-span-3">
-                                <dt class="text-zinc-500">Alamat Domisili</dt>
-                                <dd class="mt-0.5 whitespace-pre-line font-medium text-zinc-900 dark:text-zinc-100">{{ application.candidate.address || '-' }}</dd>
-                            </div>
-                        </dl>
-
-                        <div v-if="application.candidate.summary" class="border-t border-zinc-200 pt-4 dark:border-zinc-800">
-                            <h3 class="mb-1.5 font-semibold text-zinc-900 dark:text-zinc-100">Ringkasan Profil</h3>
-                            <p class="whitespace-pre-line leading-relaxed text-zinc-600 dark:text-zinc-300">{{ application.candidate.summary }}</p>
-                        </div>
-
-                        <!-- Pengalaman Kerja -->
-                        <div v-if="application.candidate.experiences?.length" class="border-t border-zinc-200 pt-4 dark:border-zinc-800">
-                            <h3 class="mb-2.5 flex items-center gap-1.5 font-semibold text-zinc-900 dark:text-zinc-100">
-                                <Briefcase class="h-3.5 w-3.5 text-brand-fg" /> Pengalaman Kerja
-                            </h3>
-                            <div class="space-y-2.5">
-                                <div
-                                    v-for="exp in application.candidate.experiences"
-                                    :key="exp.id"
-                                    class="rounded-md border border-zinc-200 p-3 dark:border-zinc-800"
-                                >
-                                    <div class="flex flex-wrap items-baseline justify-between gap-2">
-                                        <p class="font-semibold text-zinc-900 dark:text-zinc-100">{{ exp.job_title }}</p>
-                                        <span class="text-[11px] tabular-nums text-zinc-500">{{ exp.period }}</span>
-                                    </div>
-                                    <p class="text-[11px] text-zinc-500">{{ exp.company_name }}<span v-if="exp.location"> · {{ exp.location }}</span></p>
-                                    <p v-if="exp.description" class="mt-1.5 whitespace-pre-line leading-relaxed text-zinc-600 dark:text-zinc-300">{{ exp.description }}</p>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Pendidikan -->
-                        <div v-if="application.candidate.educations?.length" class="border-t border-zinc-200 pt-4 dark:border-zinc-800">
-                            <h3 class="mb-2.5 flex items-center gap-1.5 font-semibold text-zinc-900 dark:text-zinc-100">
-                                <GraduationCap class="h-3.5 w-3.5 text-brand-fg" /> Riwayat Pendidikan
-                            </h3>
-                            <div class="space-y-2">
-                                <div
-                                    v-for="edu in application.candidate.educations"
-                                    :key="edu.id"
-                                    class="flex flex-wrap items-baseline justify-between gap-2 rounded-md border border-zinc-200 p-3 dark:border-zinc-800"
-                                >
-                                    <div>
-                                        <p class="font-semibold text-zinc-900 dark:text-zinc-100">{{ edu.institution }}</p>
-                                        <p class="text-[11px] text-zinc-500">{{ edu.degree }}<span v-if="edu.field_of_study"> · {{ edu.field_of_study }}</span></p>
-                                    </div>
-                                    <span class="text-[11px] tabular-nums text-zinc-500">{{ edu.period }}</span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Keahlian -->
-                        <div v-if="application.candidate.skills?.length" class="border-t border-zinc-200 pt-4 dark:border-zinc-800">
-                            <h3 class="mb-2 flex items-center gap-1.5 font-semibold text-zinc-900 dark:text-zinc-100">
-                                <Sparkles class="h-3.5 w-3.5 text-brand-fg" /> Keahlian
-                            </h3>
-                            <div class="flex flex-wrap gap-1.5">
-                                <span
-                                    v-for="skill in application.candidate.skills"
-                                    :key="skill.id"
-                                    class="rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-[11px] font-medium text-zinc-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300"
-                                >
-                                    {{ skill.skill_name }}<span v-if="skill.proficiency_level" class="ml-1 text-zinc-400">· {{ skill.proficiency_level }}</span>
-                                </span>
-                            </div>
-                        </div>
+                        <CandidateProfileDetails :candidate="application.candidate" />
 
                         <!-- Surat Lamaran (Teks & File Unggahan) -->
                         <div v-if="application.cover_letter || application.has_cover_letter_file" class="space-y-3 border-t border-zinc-200 pt-4 dark:border-zinc-800">

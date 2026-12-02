@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\CandidateProfileFormatter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
@@ -86,18 +87,27 @@ class UserController extends Controller
     public function show(User $user)
     {
         if ($user->role === 'seeker') {
-            $user->load(['seekerProfile.experiences', 'seekerProfile.educations', 'seekerProfile.skills']);
+            $user->load([
+                'seekerProfile.experiences',
+                'seekerProfile.educations',
+                'seekerProfile.skills',
+                'applications' => fn ($q) => $q->with(['job' => fn ($jq) => $jq->withTrashed()])->latest()->take(10),
+            ]);
+
+            $formatted = CandidateProfileFormatter::format($user);
+
             return Inertia::render('Admin/Users/Show', [
-                'candidate' => [
-                    'id' => $user->id,
-                    'name' => $user->name,
-                    'email' => $user->email,
-                    'avatar_url' => $user->avatar ? asset('storage/' . $user->avatar) : null,
-                    'resume_url' => $user->seekerProfile?->resume_path ? asset('storage/' . $user->seekerProfile->resume_path) : null,
+                'candidate' => array_merge($formatted, [
                     'is_active' => (bool) $user->is_active,
                     'created_formatted' => $user->created_at?->translatedFormat('d M Y'),
-                    'profile' => $user->seekerProfile,
-                ],
+                    'applications' => $user->applications->map(fn ($app) => [
+                        'id' => $app->id,
+                        'job_title' => $app->job?->title ?? 'Lowongan Dihapus',
+                        'status' => $app->status,
+                        'status_label' => $app->status_label ?? ucfirst(str_replace('_', ' ', (string) $app->status)),
+                        'created_formatted' => $app->created_at?->translatedFormat('d M Y'),
+                    ])->values()->all(),
+                ]),
             ]);
         }
 
