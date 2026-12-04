@@ -11,8 +11,8 @@
     ];
     $brand = $paletteMap[$paletteKey] ?? $paletteMap['emerald'];
 
-    $jobTitle = $application->job->title ?? 'Posisi Pekerjaan';
-    $companyName = $site?->company_name ?? $application->job->company->company_name ?? $application->job->company->name ?? config('app.name', 'Portal Rekrutmen');
+    $jobTitle = $application->display_title ?? 'Posisi Pekerjaan';
+    $companyName = $site?->company_name ?? $application->job?->company?->company_name ?? $application->job?->company?->name ?? config('app.name', 'Portal Rekrutmen');
     $status = $application->status;
 
     $statusMeta = match ($status) {

@@ -70,12 +70,13 @@ class ReportController extends Controller
     public function applications(Request $request)
     {
         $stats = [
-            'total' => JobApplication::count(),
-            'pending' => JobApplication::where('status', 'pending')->count(),
-            'shortlisted' => JobApplication::where('status', 'shortlisted')->count(),
-            'rejected' => JobApplication::where('status', 'rejected')->count(),
-            'accepted' => JobApplication::where('status', 'accepted')->count(),
-            'daily_applications' => JobApplication::select(DB::raw('DATE(created_at) as date'), DB::raw('count(*) as total'))
+            'total' => JobApplication::recruitment()->count(),
+            'pending' => JobApplication::recruitment()->where('status', 'pending')->count(),
+            'shortlisted' => JobApplication::recruitment()->where('status', 'shortlisted')->count(),
+            'rejected' => JobApplication::recruitment()->where('status', 'rejected')->count(),
+            'accepted' => JobApplication::recruitment()->where('status', 'accepted')->count(),
+            'daily_applications' => JobApplication::recruitment()
+                ->select(DB::raw('DATE(created_at) as date'), DB::raw('count(*) as total'))
                 ->groupBy('date')
                 ->orderBy('date', 'desc')
                 ->limit(30)

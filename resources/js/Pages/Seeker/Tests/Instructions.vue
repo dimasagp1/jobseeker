@@ -36,7 +36,8 @@ defineProps({
                     </span>
                     <h1 class="mt-2 text-xl font-semibold tracking-tight text-zinc-950 dark:text-white">{{ title }}</h1>
                     <p class="mt-1 text-zinc-500">
-                        Posisi dilamar: <span class="font-medium text-zinc-800 dark:text-zinc-200">{{ application.job_title }}</span>
+                        {{ application.is_internal_assessment ? 'Sesi Asesmen:' : 'Posisi dilamar:' }}
+                        <span class="font-medium text-zinc-800 dark:text-zinc-200">{{ application.job_title }}</span>
                     </p>
                 </div>
 

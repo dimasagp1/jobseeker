@@ -35,7 +35,8 @@ class DashboardController extends Controller
                 'created_human' => $job->created_at?->diffForHumans(),
             ]);
 
-        $recentApplications = JobApplication::with(['job' => fn ($q) => $q->withTrashed(), 'user'])
+        $recentApplications = JobApplication::recruitment()
+            ->with(['job' => fn ($q) => $q->withTrashed(), 'user'])
             ->latest()
             ->take(6)
             ->get()
@@ -44,21 +45,22 @@ class DashboardController extends Controller
                 'candidate_name' => $app->user?->name ?? 'Kandidat',
                 'candidate_email' => $app->user?->email ?? '-',
                 'candidate_avatar_url' => $app->user?->avatar ? asset('storage/' . $app->user->avatar) : null,
-                'job_title' => $app->job?->title ?? 'Lowongan Dihapus',
+                'job_title' => $app->display_title,
                 'status' => $app->status,
                 'status_label' => $app->status_label ?? ucfirst(str_replace('_', ' ', (string) $app->status)),
                 'created_human' => $app->created_at?->diffForHumans(),
             ]);
 
         $funnel = [
-            ['label' => 'Pending', 'count' => JobApplication::where('status', 'pending')->count()],
-            ['label' => 'Review', 'count' => JobApplication::where('status', 'reviewed')->count()],
-            ['label' => 'Psikotes', 'count' => JobApplication::whereIn('status', ['test_invited', 'test_in_progress', 'test_completed'])->count()],
-            ['label' => 'Shortlist / Interview', 'count' => JobApplication::whereIn('status', ['shortlisted', 'interview'])->count()],
-            ['label' => 'Diterima', 'count' => JobApplication::where('status', 'accepted')->count()],
+            ['label' => 'Pending', 'count' => JobApplication::recruitment()->where('status', 'pending')->count()],
+            ['label' => 'Review', 'count' => JobApplication::recruitment()->where('status', 'reviewed')->count()],
+            ['label' => 'Psikotes', 'count' => JobApplication::recruitment()->whereIn('status', ['test_invited', 'test_in_progress', 'test_completed'])->count()],
+            ['label' => 'Shortlist / Interview', 'count' => JobApplication::recruitment()->whereIn('status', ['shortlisted', 'interview'])->count()],
+            ['label' => 'Diterima', 'count' => JobApplication::recruitment()->where('status', 'accepted')->count()],
         ];
 
-        $monthlyApps = JobApplication::select(
+        $monthlyApps = JobApplication::recruitment()
+            ->select(
                 DB::raw("DATE_FORMAT(created_at, '%Y-%m') as ym"),
                 DB::raw('count(*) as total')
             )
@@ -74,11 +76,11 @@ class DashboardController extends Controller
                 'totalJobs' => Job::count(),
                 'activeJobs' => Job::where('status', 'published')->count(),
                 'draftJobs' => Job::where('status', 'draft')->count(),
-                'totalApplications' => JobApplication::count(),
-                'pendingApplications' => JobApplication::where('status', 'pending')->count(),
+                'totalApplications' => JobApplication::recruitment()->count(),
+                'pendingApplications' => JobApplication::recruitment()->where('status', 'pending')->count(),
                 'newUsersToday' => User::whereDate('created_at', $today)->count(),
                 'newJobsToday' => Job::whereDate('created_at', $today)->count(),
-                'newAppsToday' => JobApplication::whereDate('created_at', $today)->count(),
+                'newAppsToday' => JobApplication::recruitment()->whereDate('created_at', $today)->count(),
             ],
             'recentJobs' => $recentJobs,
             'recentApplications' => $recentApplications,
@@ -91,7 +93,7 @@ class DashboardController extends Controller
     {
         return response()->json([
             'jobs' => Job::count(),
-            'applications' => JobApplication::count(),
+            'applications' => JobApplication::recruitment()->count(),
             'users' => User::count(),
         ]);
     }

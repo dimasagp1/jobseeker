@@ -16,24 +16,6 @@ use Inertia\Inertia;
 
 class KraepelinController extends Controller
 {
-    private function buildAssessments(JobApplication $application): array
-    {
-        $kraepelinDone = Schema::hasTable('kraepelin_tests')
-            ? $application->kraepelinTest()->whereNotNull('completed_at')->exists()
-            : false;
-
-        $completedTypes = Schema::hasTable('psychological_test_results')
-            ? $application->psychologicalResults()->where('status', 'completed')->pluck('test_type')->all()
-            : [];
-
-        return [
-            ['key' => 'kraepelin', 'name' => 'Tes Kraepelin', 'desc' => 'Kecepatan, ketelitian, & daya tahan kerja', 'completed' => $kraepelinDone, 'url' => route('seeker.kraepelin.instructions', $application->id)],
-            ['key' => 'disc', 'name' => 'Tes DISC', 'desc' => 'Profil gaya perilaku & komunikasi (24 soal)', 'completed' => in_array('disc', $completedTypes, true), 'url' => route('seeker.disc.instructions', $application->id)],
-            ['key' => 'msdt', 'name' => 'Tes MSDT', 'desc' => 'Gaya kepemimpinan & manajerial (64 soal)', 'completed' => in_array('msdt', $completedTypes, true), 'url' => route('seeker.msdt.instructions', $application->id)],
-            ['key' => 'papi', 'name' => 'Tes PAPI Kostick', 'desc' => 'Preferensi & dinamika kerja (90 soal)', 'completed' => in_array('papi', $completedTypes, true), 'url' => route('seeker.papi.instructions', $application->id)],
-        ];
-    }
-
     public function showInstructions($applicationId)
     {
         $application = JobApplication::where('id', $applicationId)
@@ -41,17 +23,23 @@ class KraepelinController extends Controller
             ->with('job.company')
             ->firstOrFail();
 
-        if (!in_array($application->status, [JobApplication::STATUS_TEST_INVITED, JobApplication::STATUS_TEST_IN_PROGRESS])) {
-            return redirect()->route('seeker.dashboard')->with('error', 'Akses tes ditolak atau sudah selesai.');
+        if ($application->kraepelinTest()->whereNotNull('completed_at')->exists()) {
+            return redirect()->route('seeker.kraepelin.completed', $application->id);
+        }
+
+        if (!$application->canAccessPsychologicalTest('kraepelin')) {
+            return redirect($application->getTestHubUrl())
+                ->with('error', $application->getTestAccessBlockedReason('kraepelin') ?? 'Akses tes ditolak atau sudah selesai.');
         }
 
         return Inertia::render('Seeker/Tests/KraepelinInstructions', [
             'application' => [
                 'id' => $application->id,
-                'job_title' => $application->job?->title ?? 'Lowongan',
+                'job_title' => $application->display_title,
+                'is_internal_assessment' => $application->isInternalAssessment(),
             ],
             'startUrl' => route('seeker.kraepelin.start', $application->id),
-            'backUrl' => route('seeker.applications.show', $application->id),
+            'backUrl' => $application->getTestHubUrl(),
         ]);
     }
 
@@ -62,8 +50,13 @@ class KraepelinController extends Controller
             ->with('job')
             ->firstOrFail();
 
-        if (!in_array($application->status, [JobApplication::STATUS_TEST_INVITED, JobApplication::STATUS_TEST_IN_PROGRESS])) {
-            return redirect()->route('seeker.dashboard')->with('error', 'Tes tidak tersedia.');
+        if ($application->kraepelinTest()->whereNotNull('completed_at')->exists()) {
+            return redirect()->route('seeker.kraepelin.completed', $application->id);
+        }
+
+        if (!$application->canAccessPsychologicalTest('kraepelin')) {
+            return redirect($application->getTestHubUrl())
+                ->with('error', $application->getTestAccessBlockedReason('kraepelin') ?? 'Tes tidak tersedia.');
         }
 
         $test = KraepelinTest::where('job_application_id', $application->id)
@@ -96,7 +89,8 @@ class KraepelinController extends Controller
         return Inertia::render('Seeker/Tests/KraepelinTest', [
             'application' => [
                 'id' => $application->id,
-                'job_title' => $application->job?->title ?? 'Lowongan',
+                'job_title' => $application->display_title,
+                'is_internal_assessment' => $application->isInternalAssessment(),
             ],
             'testId' => $test->id,
             'questions' => $questions ?? [],
@@ -114,7 +108,29 @@ class KraepelinController extends Controller
     {
         DB::beginTransaction();
         try {
-            $test = KraepelinTest::findOrFail($testId);
+            $test = KraepelinTest::with('jobApplication')->findOrFail($testId);
+            $application = $test->jobApplication;
+
+            if (!$application || $application->user_id !== Auth::id()) {
+                DB::rollBack();
+                return response()->json(['status' => 'error', 'message' => 'Akses tidak diizinkan.'], 403);
+            }
+
+            if ($test->completed_at !== null) {
+                DB::rollBack();
+                return response()->json([
+                    'status' => 'success',
+                    'redirect' => route('seeker.kraepelin.completed', $test->job_application_id),
+                ]);
+            }
+
+            if (!$application->canSubmitPsychologicalTest('kraepelin', $test->started_at)) {
+                DB::rollBack();
+                return response()->json([
+                    'status' => 'error',
+                    'message' => $application->getTestAccessBlockedReason('kraepelin') ?? 'Akses tes tidak tersedia.',
+                ], 403);
+            }
 
             $userAnswers = $request->input('answers', []);
             if (is_string($userAnswers)) {
@@ -213,16 +229,19 @@ class KraepelinController extends Controller
             return redirect()->route('seeker.dashboard')->with('error', 'Hasil tes belum tersedia.');
         }
 
-        $assessments = $this->buildAssessments($application);
+        $assessments = $application->buildAssessmentModules();
 
         return Inertia::render('Seeker/Tests/Completed', [
             'testName' => 'Tes Kraepelin',
             'application' => [
                 'id' => $application->id,
-                'job_title' => $application->job?->title ?? 'Lowongan',
+                'job_title' => $application->display_title,
+                'is_internal_assessment' => $application->isInternalAssessment(),
             ],
             'assessments' => $assessments,
             'allCompleted' => collect($assessments)->every(fn ($a) => $a['completed']),
+            'returnUrl' => $application->getTestHubUrl(),
+            'returnLabel' => $application->isInternalAssessment() ? 'Pusat Psikotes' : 'Detail Lamaran',
         ]);
     }
 

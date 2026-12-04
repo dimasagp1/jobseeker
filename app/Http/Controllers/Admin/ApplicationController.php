@@ -37,7 +37,7 @@ class ApplicationController extends Controller
             $relations[] = 'psychologicalResults';
         }
 
-        $query = JobApplication::with($relations);
+        $query = JobApplication::recruitment()->with($relations);
         if (Schema::hasTable('job_application_references')) {
             $query->withCount('references');
         }
@@ -159,8 +159,17 @@ class ApplicationController extends Controller
         return Inertia::render('Admin/Applications/Show', [
             'application' => [
                 'id' => $application->id,
+                'is_internal_assessment' => $application->isInternalAssessment(),
+                'back_url' => $application->isInternalAssessment()
+                    ? route('admin.assessments.index')
+                    : route('admin.applications.index'),
                 'status' => $application->status,
                 'status_label' => $application->status_label ?? ucfirst(str_replace('_', ' ', (string) $application->status)),
+                'required_tests' => $application->getEffectiveRequiredTests(),
+                'test_access_enabled' => (bool) $application->test_access_enabled,
+                'is_access_open' => $application->isTestAccessOpen(),
+                'is_test_expired' => $application->isTestExpired(),
+                'test_expires_formatted' => $application->test_expires_at?->translatedFormat('d M Y, H:i'),
                 'cover_letter' => $application->cover_letter,
                 'has_cover_letter_file' => (bool) $application->cover_letter_path,
                 'cover_letter_url' => $application->cover_letter_path ? asset('storage/' . $application->cover_letter_path) : null,
@@ -175,8 +184,10 @@ class ApplicationController extends Controller
                 'created_formatted' => $application->created_at?->translatedFormat('d M Y, H:i'),
                 'job' => [
                     'id' => $application->job?->id,
-                    'title' => $application->job?->title ?? 'Lowongan Dihapus',
-                    'location' => $application->job?->location?->name ?? '-',
+                    'title' => $application->display_title,
+                    'location' => $application->isInternalAssessment()
+                        ? 'Asesmen Karyawan Internal'
+                        : ($application->job?->location?->name ?? '-'),
                 ],
                 'candidate' => CandidateProfileFormatter::format($application->user),
                 'questionnaire' => ApplicationQuestionnaireFormatter::format($application->answers),
@@ -215,11 +226,13 @@ class ApplicationController extends Controller
             'notes' => $request->notes,
         ]);
 
-        try {
-            $application->load(['user', 'job.company']);
-            Mail::to($application->user->email)->send(new ApplicationStatusUpdatedMail($application, $request->notes));
-        } catch (\Exception $e) {
-            Log::warning('Gagal mengirim email status lamaran admin: ' . $e->getMessage());
+        if (!$application->isInternalAssessment()) {
+            try {
+                $application->load(['user', 'job.company']);
+                Mail::to($application->user->email)->send(new ApplicationStatusUpdatedMail($application, $request->notes));
+            } catch (\Exception $e) {
+                Log::warning('Gagal mengirim email status lamaran admin: ' . $e->getMessage());
+            }
         }
 
         return back()->with('success', 'Status dan catatan lamaran berhasil diperbarui.');
@@ -227,6 +240,8 @@ class ApplicationController extends Controller
 
     public function destroy(JobApplication $application)
     {
+        $isInternal = $application->isInternalAssessment();
+
         if ($application->cv_path && Storage::disk('public')->exists($application->cv_path)) {
             Storage::disk('public')->delete($application->cv_path);
         }
@@ -237,8 +252,16 @@ class ApplicationController extends Controller
         if (Schema::hasTable('kraepelin_tests') && $application->kraepelinTest) {
             $application->kraepelinTest->delete();
         }
+        if (Schema::hasTable('psychological_test_results')) {
+            $application->psychologicalResults()->delete();
+        }
 
         $application->delete();
+
+        if ($isInternal) {
+            return redirect()->route('admin.assessments.index')->with('success', 'Sesi psikotes karyawan berhasil dihapus.');
+        }
+
         return redirect()->route('admin.applications.index')->with('success', 'Data lamaran berhasil dihapus.');
     }
 
@@ -255,11 +278,13 @@ class ApplicationController extends Controller
         }
         $application->update($updateData);
 
-        try {
-            $application->load(['user', 'job.company']);
-            Mail::to($application->user->email)->send(new ApplicationStatusUpdatedMail($application, $application->notes));
-        } catch (\Exception $e) {
-            Log::warning('Gagal mengirim email update status admin: ' . $e->getMessage());
+        if (!$application->isInternalAssessment()) {
+            try {
+                $application->load(['user', 'job.company']);
+                Mail::to($application->user->email)->send(new ApplicationStatusUpdatedMail($application, $application->notes));
+            } catch (\Exception $e) {
+                Log::warning('Gagal mengirim email update status admin: ' . $e->getMessage());
+            }
         }
 
         return back()->with('success', 'Status lamaran berhasil diperbarui.');

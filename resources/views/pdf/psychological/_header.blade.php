@@ -22,8 +22,8 @@
     <tr>
         <td class="meta-label">Nama Kandidat</td>
         <td class="meta-val">{{ $application->user->name }}</td>
-        <td class="meta-label">Posisi Dilamar</td>
-        <td class="meta-val">{{ $application->job->title ?? '-' }}</td>
+        <td class="meta-label">{{ $application->isInternalAssessment() ? 'Sesi Asesmen' : 'Posisi Dilamar' }}</td>
+        <td class="meta-val">{{ $application->display_title ?? '-' }}</td>
     </tr>
     <tr>
         <td class="meta-label">Email</td>

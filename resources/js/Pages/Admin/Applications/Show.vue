@@ -1,13 +1,16 @@
 <script setup>
 import { ref } from 'vue';
-import { Head, Link, useForm } from '@inertiajs/vue3';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import {
     ArrowLeft,
+    Clock,
     Download,
     ExternalLink,
     FileText,
+    Lock,
     Mail,
     MessageCircle,
+    Unlock,
     Users,
 } from 'lucide-vue-next';
 import WorkspaceLayout from '@/Layouts/WorkspaceLayout.vue';
@@ -42,6 +45,10 @@ function updateStatus() {
         preserveScroll: true,
     });
 }
+
+function toggleTestAccess() {
+    router.post(`/admin/assessments/${props.application.id}/toggle-access`, {}, { preserveScroll: true });
+}
 </script>
 
 <template>
@@ -49,8 +56,8 @@ function updateStatus() {
     <WorkspaceLayout :title="`Review Kandidat: ${application.candidate.name}`">
         <div class="mx-auto max-w-6xl space-y-5 text-xs">
             <div class="flex flex-wrap items-center justify-between gap-2 print:hidden">
-                <Link href="/admin/applications" class="inline-flex items-center gap-1.5 font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200">
-                    <ArrowLeft class="h-3.5 w-3.5" /> Kembali ke Data Lamaran
+                <Link :href="application.back_url || '/admin/applications'" class="inline-flex items-center gap-1.5 font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200">
+                    <ArrowLeft class="h-3.5 w-3.5" /> {{ application.is_internal_assessment ? 'Kembali ke Psikotes Karyawan' : 'Kembali ke Data Lamaran' }}
                 </Link>
                 <div class="flex flex-wrap items-center gap-2">
                     <a
@@ -81,8 +88,52 @@ function updateStatus() {
                                 <p class="truncate text-zinc-500">{{ application.candidate.email }}</p>
                             </div>
                         </div>
-                        <p class="mt-3 font-medium text-brand-fg">{{ application.job.title }}</p>
-                        <p class="text-[11px] text-zinc-500">{{ application.job.location }} · Melamar {{ application.created_formatted }}</p>
+                        <div class="mt-3 flex flex-wrap items-center gap-1.5">
+                            <p class="font-medium text-brand-fg">{{ application.job.title }}</p>
+                            <span
+                                v-if="application.is_internal_assessment"
+                                class="rounded border border-brand/30 bg-brand/10 px-1.5 py-0.5 text-[10px] font-semibold text-brand-fg"
+                            >
+                                Karyawan Internal
+                            </span>
+                        </div>
+                        <p class="text-[11px] text-zinc-500">
+                            {{ application.job.location }} · {{ application.is_internal_assessment ? 'Dibuka' : 'Melamar' }} {{ application.created_formatted }}
+                        </p>
+                    </div>
+
+                    <!-- Kendali Akses Psikotes (untuk Karyawan Internal maupun Lamaran) -->
+                    <div
+                        v-if="application.is_internal_assessment || ['test_invited', 'test_in_progress', 'test_completed'].includes(application.status)"
+                        class="space-y-2.5 rounded-md border border-zinc-200 bg-zinc-50/80 p-3 dark:border-zinc-800 dark:bg-zinc-900/60"
+                    >
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="font-semibold text-zinc-800 dark:text-zinc-200">Akses Psikotes</span>
+                            <span
+                                class="rounded border px-1.5 py-0.5 text-[10px] font-semibold"
+                                :class="application.test_access_enabled
+                                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-300'
+                                    : 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-900 dark:bg-rose-950/60 dark:text-rose-300'"
+                            >
+                                {{ application.test_access_enabled ? 'Diizinkan' : 'Dikunci' }}
+                            </span>
+                        </div>
+                        <p v-if="application.test_expires_formatted" class="flex items-center gap-1 text-[11px] text-zinc-500">
+                            <Clock class="h-3 w-3" />
+                            <span>Batas: {{ application.test_expires_formatted }}</span>
+                        </p>
+                        <button
+                            type="button"
+                            @click="toggleTestAccess"
+                            class="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-md border text-xs font-semibold transition"
+                            :class="application.test_access_enabled
+                                ? 'border-rose-200 bg-white text-rose-700 hover:bg-rose-50 dark:border-rose-900 dark:bg-zinc-950 dark:text-rose-300 dark:hover:bg-rose-950/50'
+                                : 'border-emerald-200 bg-emerald-600 text-white hover:bg-emerald-700'"
+                        >
+                            <Lock v-if="application.test_access_enabled" class="h-3.5 w-3.5" />
+                            <Unlock v-else class="h-3.5 w-3.5" />
+                            <span>{{ application.test_access_enabled ? 'Kunci Akses Psikotes' : 'Buka Akses Psikotes' }}</span>
+                        </button>
                     </div>
 
                     <form @submit.prevent="updateStatus" class="space-y-3">
@@ -120,9 +171,10 @@ function updateStatus() {
                             class="rounded-md px-3.5 py-1.5 text-xs font-semibold transition"
                             :class="section === 'psychological' ? 'bg-brand text-white' : 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-900'"
                         >
-                            Hasil Psikotes (4 Modul)
+                            Hasil Psikotes ({{ application.required_tests?.length || 4 }} Modul)
                         </button>
                         <button
+                            v-if="!application.is_internal_assessment"
                             type="button"
                             @click="section = 'questionnaire'"
                             class="inline-flex items-center gap-1.5 rounded-md px-3.5 py-1.5 text-xs font-semibold transition"
@@ -163,6 +215,7 @@ function updateStatus() {
                         :psychological="application.psychological"
                         :candidate="application.candidate"
                         :job="application.job"
+                        :required-tests="application.required_tests"
                     />
 
                     <!-- Tab 2: Kuesioner Pelamar -->

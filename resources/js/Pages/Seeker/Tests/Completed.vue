@@ -8,6 +8,8 @@ defineProps({
     application: { type: Object, required: true },
     assessments: { type: Array, default: () => [] },
     allCompleted: { type: Boolean, default: false },
+    returnUrl: { type: String, default: null },
+    returnLabel: { type: String, default: null },
 });
 </script>
 
@@ -28,7 +30,9 @@ defineProps({
                             {{ testName }} Berhasil Diselesaikan
                         </h1>
                         <p class="mt-1 leading-relaxed text-zinc-500">
-                            Terima kasih telah menyelesaikan modul ini untuk posisi
+                            Terima kasih telah menyelesaikan modul ini untuk
+                            <template v-if="application.is_internal_assessment">sesi asesmen</template>
+                            <template v-else>posisi</template>
                             <strong class="text-zinc-800 dark:text-zinc-200">{{ application.job_title }}</strong>.
                             Hasil pengerjaan Anda telah dikirim ke tim HR untuk evaluasi.
                         </p>
@@ -67,7 +71,7 @@ defineProps({
                 </div>
 
                 <div v-if="allCompleted" class="mt-4 rounded-md border border-emerald-200 bg-emerald-50 p-3 text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200">
-                    Seluruh 4 modul psikotes telah Anda selesaikan. Tim rekrutmen akan segera menghubungi Anda untuk tahap berikutnya.
+                    Seluruh {{ assessments.length }} modul psikotes telah Anda selesaikan. Tim rekrutmen / HR akan segera meninjau hasilnya.
                 </div>
 
                 <div class="mt-6 flex flex-wrap items-center justify-end gap-2.5 border-t border-zinc-200 pt-4 dark:border-zinc-800">
@@ -78,10 +82,10 @@ defineProps({
                         <LayoutDashboard class="h-3.5 w-3.5" /> Dashboard
                     </Link>
                     <Link
-                        :href="`/seeker/applications/${application.id}`"
+                        :href="returnUrl || (application.is_internal_assessment ? '/seeker/assessments' : `/seeker/applications/${application.id}`)"
                         class="inline-flex h-9 items-center gap-1.5 rounded-md bg-brand px-4 font-medium text-white hover:bg-brand-hover"
                     >
-                        <ClipboardList class="h-3.5 w-3.5" /> Detail Lamaran
+                        <ClipboardList class="h-3.5 w-3.5" /> {{ returnLabel || (application.is_internal_assessment ? 'Pusat Psikotes' : 'Detail Lamaran') }}
                     </Link>
                 </div>
             </div>

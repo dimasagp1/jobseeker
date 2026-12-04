@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import { Link, router, usePage } from '@inertiajs/vue3';
-import { Briefcase, Home, FileText, Bookmark, User, LogOut } from 'lucide-vue-next';
+import { Briefcase, ClipboardCheck, Home, FileText, Bookmark, User, LogOut } from 'lucide-vue-next';
 import ThemeSwitcher from '@/Components/ThemeSwitcher.vue';
 import FlashToast from '@/Components/FlashToast.vue';
 import UserAvatar from '@/Components/UserAvatar.vue';
@@ -10,14 +10,47 @@ const page = usePage();
 const site = computed(() => page.props.siteSettings || {});
 const user = computed(() => page.props.auth?.user || {});
 const currentUrl = computed(() => page.url);
+const hasAssessmentMenu = computed(() => Boolean(user.value?.has_assessment_menu));
+const activeAssessmentsCount = computed(() => Number(user.value?.active_assessments_count || 0));
 
-const navItems = [
-    { href: '/seeker/dashboard', label: 'Beranda', icon: Home, match: '/seeker/dashboard' },
-    { href: '/seeker/jobs', label: 'Lowongan', icon: Briefcase, match: '/seeker/jobs' },
-    { href: '/seeker/applications', label: 'Lamaran', icon: FileText, match: '/seeker/applications' },
-    { href: '/seeker/saved-jobs', label: 'Tersimpan', icon: Bookmark, match: '/seeker/saved-jobs' },
-    { href: '/seeker/profile', label: 'Profil', icon: User, match: '/seeker/profile' },
-];
+const isItemActive = (item) => {
+    if (Array.isArray(item.prefixes)) {
+        return item.prefixes.some((prefix) => currentUrl.value.startsWith(prefix));
+    }
+    return currentUrl.value.startsWith(item.match);
+};
+
+const navItems = computed(() => {
+    const items = [
+        { href: '/seeker/dashboard', label: 'Beranda', icon: Home, match: '/seeker/dashboard' },
+        { href: '/seeker/jobs', label: 'Lowongan', icon: Briefcase, match: '/seeker/jobs' },
+        { href: '/seeker/applications', label: 'Lamaran', icon: FileText, match: '/seeker/applications' },
+    ];
+
+    if (hasAssessmentMenu.value) {
+        items.push({
+            href: '/seeker/assessments',
+            label: 'Psikotes',
+            icon: ClipboardCheck,
+            match: '/seeker/assessments',
+            prefixes: [
+                '/seeker/assessments',
+                '/seeker/kraepelin-test',
+                '/seeker/disc-test',
+                '/seeker/msdt-test',
+                '/seeker/papi-test',
+            ],
+            badge: activeAssessmentsCount.value > 0 ? activeAssessmentsCount.value : null,
+        });
+    }
+
+    items.push(
+        { href: '/seeker/saved-jobs', label: 'Tersimpan', icon: Bookmark, match: '/seeker/saved-jobs' },
+        { href: '/seeker/profile', label: 'Profil', icon: User, match: '/seeker/profile' }
+    );
+
+    return items;
+});
 
 function logout() {
     router.post('/logout');
@@ -51,13 +84,19 @@ function logout() {
                             :href="item.href"
                             class="flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[13px] font-medium transition"
                             :class="
-                                currentUrl.startsWith(item.match)
+                                isItemActive(item)
                                     ? 'bg-zinc-100 text-zinc-950 dark:bg-zinc-800 dark:text-white'
                                     : 'text-zinc-500 hover:bg-zinc-100/70 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-zinc-100'
                             "
                         >
-                            <component :is="item.icon" class="h-3.5 w-3.5" :class="currentUrl.startsWith(item.match) ? 'text-brand-fg' : ''" />
+                            <component :is="item.icon" class="h-3.5 w-3.5" :class="isItemActive(item) ? 'text-brand-fg' : ''" />
                             <span>{{ item.label }}</span>
+                            <span
+                                v-if="item.badge"
+                                class="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[10px] font-bold text-white"
+                            >
+                                {{ item.badge }}
+                            </span>
                         </Link>
                     </nav>
                 </div>
@@ -88,13 +127,16 @@ function logout() {
         </main>
 
         <!-- Mobile Bottom Navigation -->
-        <nav class="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-zinc-200 bg-white px-1 py-1.5 dark:border-zinc-800 dark:bg-zinc-950 md:hidden">
+        <nav
+            class="fixed inset-x-0 bottom-0 z-30 grid border-t border-zinc-200 bg-white px-1 py-1.5 dark:border-zinc-800 dark:bg-zinc-950 md:hidden"
+            :class="hasAssessmentMenu ? 'grid-cols-6' : 'grid-cols-5'"
+        >
             <Link
                 v-for="item in navItems"
                 :key="item.href"
                 :href="item.href"
                 class="flex flex-col items-center justify-center gap-0.5 py-1 text-[11px] font-medium"
-                :class="currentUrl.startsWith(item.match) ? 'text-brand-fg' : 'text-zinc-500 dark:text-zinc-400'"
+                :class="isItemActive(item) ? 'text-brand-fg' : 'text-zinc-500 dark:text-zinc-400'"
             >
                 <component :is="item.icon" class="h-4 w-4" />
                 <span>{{ item.label }}</span>

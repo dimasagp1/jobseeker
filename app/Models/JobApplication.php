@@ -9,6 +9,11 @@ class JobApplication extends Model
 {
     use HasFactory;
 
+    // --- KONSTANTA TIPE & MODUL ---
+    const TYPE_RECRUITMENT = 'recruitment';
+    const TYPE_INTERNAL_ASSESSMENT = 'internal_assessment';
+    const ALL_TEST_MODULES = ['kraepelin', 'disc', 'msdt', 'papi'];
+
     // --- KONSTANTA STATUS ---
     const STATUS_PENDING = 'pending';
     const STATUS_REVIEWED = 'reviewed';
@@ -23,11 +28,16 @@ class JobApplication extends Model
     protected $fillable = [
         'job_id',
         'user_id',
+        'application_type',
+        'assessment_title',
+        'required_tests',
         'cv_path',
         'birth_date',
         'cover_letter',
         'cover_letter_path',
         'status',
+        'test_access_enabled',
+        'test_expires_at',
         'notes',
         'answers',
     ];
@@ -35,7 +45,218 @@ class JobApplication extends Model
     protected $casts = [
         'applied_at' => 'datetime',
         'answers' => 'array',
+        'required_tests' => 'array',
+        'test_access_enabled' => 'boolean',
+        'test_expires_at' => 'datetime',
     ];
+
+    public function scopeRecruitment($query)
+    {
+        return $query->where(function ($q) {
+            $q->where('application_type', self::TYPE_RECRUITMENT)
+                ->orWhereNull('application_type');
+        });
+    }
+
+    public function scopeInternalAssessment($query)
+    {
+        return $query->where('application_type', self::TYPE_INTERNAL_ASSESSMENT);
+    }
+
+    public function isInternalAssessment(): bool
+    {
+        return $this->application_type === self::TYPE_INTERNAL_ASSESSMENT;
+    }
+
+    public function getDisplayTitleAttribute(): string
+    {
+        if ($this->isInternalAssessment()) {
+            return $this->assessment_title ?: 'Psikotes Karyawan Internal';
+        }
+
+        return $this->job?->title ?? 'Lowongan Dihapus';
+    }
+
+    /**
+     * Daftar modul psikotes efektif yang wajib dikerjakan pada sesi/lamaran ini.
+     *
+     * @return array<int, string>
+     */
+    public function getEffectiveRequiredTests(): array
+    {
+        $source = null;
+
+        if (is_array($this->required_tests) && count($this->required_tests) > 0) {
+            $source = $this->required_tests;
+        } elseif (is_array($this->job?->required_tests) && count($this->job->required_tests) > 0) {
+            $source = $this->job->required_tests;
+        } else {
+            $source = self::ALL_TEST_MODULES;
+        }
+
+        $normalized = array_values(array_intersect(
+            self::ALL_TEST_MODULES,
+            array_map(fn ($t) => strtolower(trim((string) $t)), $source)
+        ));
+
+        return count($normalized) > 0 ? $normalized : self::ALL_TEST_MODULES;
+    }
+
+    public function isTestExpired(): bool
+    {
+        return $this->test_expires_at !== null && now()->greaterThan($this->test_expires_at);
+    }
+
+    public function isTestAccessOpen(): bool
+    {
+        if ($this->test_access_enabled === false) {
+            return false;
+        }
+
+        if (!in_array($this->status, [self::STATUS_TEST_INVITED, self::STATUS_TEST_IN_PROGRESS], true)) {
+            return false;
+        }
+
+        return !$this->isTestExpired();
+    }
+
+    public function canAccessPsychologicalTest(string $testType): bool
+    {
+        if (!$this->isTestAccessOpen()) {
+            return false;
+        }
+
+        return in_array(strtolower(trim($testType)), $this->getEffectiveRequiredTests(), true);
+    }
+
+    public function canSubmitPsychologicalTest(string $testType, ?\Carbon\Carbon $startedAt = null): bool
+    {
+        if ($this->test_access_enabled === false) {
+            return false;
+        }
+
+        if (!in_array($this->status, [self::STATUS_TEST_INVITED, self::STATUS_TEST_IN_PROGRESS], true)) {
+            return false;
+        }
+
+        if (!in_array(strtolower(trim($testType)), $this->getEffectiveRequiredTests(), true)) {
+            return false;
+        }
+
+        if ($this->test_expires_at === null || now()->lessThanOrEqualTo($this->test_expires_at)) {
+            return true;
+        }
+
+        // Toleransi singkat (maks 10 menit) khusus jika peserta sudah mulai sebelum batas waktu berakhir
+        return $startedAt !== null
+            && $startedAt->lessThanOrEqualTo($this->test_expires_at)
+            && $this->test_expires_at->diffInMinutes(now()) <= 10;
+    }
+
+    public function getTestHubUrl(): string
+    {
+        return $this->isInternalAssessment()
+            ? route('seeker.assessments.index')
+            : route('seeker.applications.show', $this->id);
+    }
+
+    /**
+     * Daftar modul psikotes yang ditugaskan lengkap dengan status penyelesaian dan URL.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function buildAssessmentModules(): array
+    {
+        $kraepelinDone = \Illuminate\Support\Facades\Schema::hasTable('kraepelin_tests')
+            ? ($this->relationLoaded('kraepelinTest')
+                ? ($this->kraepelinTest && $this->kraepelinTest->completed_at !== null)
+                : $this->kraepelinTest()->whereNotNull('completed_at')->exists())
+            : false;
+
+        $completedTypes = \Illuminate\Support\Facades\Schema::hasTable('psychological_test_results')
+            ? ($this->relationLoaded('psychologicalResults')
+                ? $this->psychologicalResults->where('status', 'completed')->pluck('test_type')->map(fn ($t) => strtolower(trim((string) $t)))->all()
+                : $this->psychologicalResults()->where('status', 'completed')->pluck('test_type')->map(fn ($t) => strtolower(trim((string) $t)))->all())
+            : [];
+
+        $doneMap = [
+            'kraepelin' => (bool) $kraepelinDone,
+            'disc' => in_array('disc', $completedTypes, true),
+            'msdt' => in_array('msdt', $completedTypes, true),
+            'papi' => in_array('papi', $completedTypes, true),
+        ];
+
+        $catalog = [
+            'kraepelin' => [
+                'name' => 'Tes Kraepelin',
+                'desc' => 'Mengukur kecepatan, ketelitian, & konsistensi hitung (50 kolom).',
+                'duration' => '~25 Menit',
+                'url' => route('seeker.kraepelin.instructions', $this->id),
+            ],
+            'disc' => [
+                'name' => 'Tes DISC',
+                'desc' => 'Memetakan gaya perilaku dan komunikasi kerja (24 soal).',
+                'duration' => '15 Menit',
+                'url' => route('seeker.disc.instructions', $this->id),
+            ],
+            'msdt' => [
+                'name' => 'Tes MSDT',
+                'desc' => 'Mengukur gaya kepemimpinan dan pengambilan keputusan (64 soal).',
+                'duration' => '30 Menit',
+                'url' => route('seeker.msdt.instructions', $this->id),
+            ],
+            'papi' => [
+                'name' => 'Tes PAPI Kostick',
+                'desc' => 'Memetakan 20 dimensi peran & kebutuhan kerja (90 soal).',
+                'duration' => '30 Menit',
+                'url' => route('seeker.papi.instructions', $this->id),
+            ],
+        ];
+
+        $modules = [];
+        foreach ($this->getEffectiveRequiredTests() as $key) {
+            if (!isset($catalog[$key])) {
+                continue;
+            }
+            $completed = $doneMap[$key] ?? false;
+            $modules[] = [
+                'key' => $key,
+                'name' => $catalog[$key]['name'],
+                'desc' => $catalog[$key]['desc'],
+                'duration' => $catalog[$key]['duration'],
+                'completed' => $completed,
+                'can_start' => !$completed && $this->canAccessPsychologicalTest($key),
+                'url' => $catalog[$key]['url'],
+            ];
+        }
+
+        return $modules;
+    }
+
+    public function getTestAccessBlockedReason(?string $testType = null): ?string
+    {
+        if ($this->test_access_enabled === false) {
+            return 'Akses psikotes saat ini sedang dikunci oleh Admin HR.';
+        }
+
+        if ($this->isTestExpired()) {
+            return 'Batas waktu pengerjaan psikotes untuk sesi ini telah berakhir.';
+        }
+
+        if ($this->status === self::STATUS_TEST_COMPLETED) {
+            return 'Seluruh modul psikotes pada sesi ini sudah selesai dikerjakan.';
+        }
+
+        if (!in_array($this->status, [self::STATUS_TEST_INVITED, self::STATUS_TEST_IN_PROGRESS], true)) {
+            return 'Akses psikotes belum dibuka oleh Admin HR.';
+        }
+
+        if ($testType !== null && !in_array(strtolower(trim($testType)), $this->getEffectiveRequiredTests(), true)) {
+            return 'Modul psikotes ini tidak termasuk dalam paket asesmen yang diizinkan.';
+        }
+
+        return null;
+    }
 
     public static function getAllStatuses(): array
     {
@@ -57,7 +278,7 @@ class JobApplication extends Model
      */
     public function allTestsCompleted(): bool
     {
-        $requiredTests = $this->job?->required_tests ?? ['kraepelin', 'disc', 'msdt', 'papi'];
+        $requiredTests = $this->getEffectiveRequiredTests();
 
         if (empty($requiredTests) || !is_array($requiredTests)) {
             return false;
@@ -116,10 +337,7 @@ class JobApplication extends Model
      */
     public function getTestProgress(): array
     {
-        $requiredTests = $this->job?->required_tests ?? ['kraepelin', 'disc', 'msdt', 'papi'];
-        if (!is_array($requiredTests)) {
-            $requiredTests = ['kraepelin', 'disc', 'msdt', 'papi'];
-        }
+        $requiredTests = $this->getEffectiveRequiredTests();
 
         $totalRequired = count($requiredTests);
         if ($totalRequired === 0) {

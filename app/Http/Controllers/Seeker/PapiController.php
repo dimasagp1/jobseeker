@@ -15,26 +15,19 @@ use Carbon\Carbon;
 
 class PapiController extends Controller
 {
-    private function buildAssessments(JobApplication $application): array
-    {
-        $kraepelinDone = Schema::hasTable('kraepelin_tests')
-            ? $application->kraepelinTest()->whereNotNull('completed_at')->exists()
-            : false;
-        $completedTypes = Schema::hasTable('psychological_test_results')
-            ? $application->psychologicalResults()->where('status', 'completed')->pluck('test_type')->all()
-            : [];
-
-        return [
-            ['key' => 'kraepelin', 'name' => 'Tes Kraepelin', 'desc' => 'Kecepatan, ketelitian, & daya tahan kerja', 'completed' => $kraepelinDone, 'url' => route('seeker.kraepelin.instructions', $application->id)],
-            ['key' => 'disc', 'name' => 'Tes DISC', 'desc' => 'Profil gaya perilaku & komunikasi (24 soal)', 'completed' => in_array('disc', $completedTypes, true), 'url' => route('seeker.disc.instructions', $application->id)],
-            ['key' => 'msdt', 'name' => 'Tes MSDT', 'desc' => 'Gaya kepemimpinan & manajerial (64 soal)', 'completed' => in_array('msdt', $completedTypes, true), 'url' => route('seeker.msdt.instructions', $application->id)],
-            ['key' => 'papi', 'name' => 'Tes PAPI Kostick', 'desc' => 'Preferensi & dinamika kerja (90 soal)', 'completed' => in_array('papi', $completedTypes, true), 'url' => route('seeker.papi.instructions', $application->id)],
-        ];
-    }
-
     public function showInstructions(JobApplication $application)
     {
         abort_if($application->user_id !== auth()->id(), 403);
+
+        if ($application->psychologicalResults()->where('test_type', 'papi')->where('status', 'completed')->exists()) {
+            return redirect()->route('seeker.papi.completed', $application->id);
+        }
+
+        if (!$application->canAccessPsychologicalTest('papi')) {
+            return redirect($application->getTestHubUrl())
+                ->with('error', $application->getTestAccessBlockedReason('papi') ?? 'Akses tes tidak tersedia.');
+        }
+
         $application->loadMissing('job');
 
         return Inertia::render('Seeker/Tests/Instructions', [
@@ -53,16 +46,27 @@ class PapiController extends Controller
             ],
             'application' => [
                 'id' => $application->id,
-                'job_title' => $application->job?->title ?? 'Lowongan',
+                'job_title' => $application->display_title,
+                'is_internal_assessment' => $application->isInternalAssessment(),
             ],
             'startUrl' => route('seeker.papi.start', $application->id),
-            'backUrl' => route('seeker.applications.show', $application->id),
+            'backUrl' => $application->getTestHubUrl(),
         ]);
     }
 
     public function startTest(JobApplication $application)
     {
         abort_if($application->user_id !== auth()->id(), 403);
+
+        if ($application->psychologicalResults()->where('test_type', 'papi')->where('status', 'completed')->exists()) {
+            return redirect()->route('seeker.papi.completed', $application->id);
+        }
+
+        if (!$application->canAccessPsychologicalTest('papi')) {
+            return redirect($application->getTestHubUrl())
+                ->with('error', $application->getTestAccessBlockedReason('papi') ?? 'Akses tes tidak tersedia.');
+        }
+
         $application->loadMissing('job');
 
         PsychologicalQuestion::ensureSeededFor('papi');
@@ -101,7 +105,8 @@ class PapiController extends Controller
             'title' => 'Inventori Kepribadian PAPI Kostick',
             'application' => [
                 'id' => $application->id,
-                'job_title' => $application->job?->title ?? 'Lowongan',
+                'job_title' => $application->display_title,
+                'is_internal_assessment' => $application->isInternalAssessment(),
             ],
             'testId' => $testResult->id,
             'questions' => $questions,
@@ -114,7 +119,19 @@ class PapiController extends Controller
 
     public function submitTest(Request $request, $testId)
     {
-        $testResult = PsychologicalTestResult::findOrFail($testId);
+        $testResult = PsychologicalTestResult::with('jobApplication')->findOrFail($testId);
+        $application = $testResult->jobApplication;
+        abort_if(!$application || $application->user_id !== auth()->id() || $testResult->test_type !== 'papi', 403);
+
+        if ($testResult->status === 'completed') {
+            return redirect()->route('seeker.papi.completed', $application->id);
+        }
+
+        if (!$application->canSubmitPsychologicalTest('papi', $testResult->started_at)) {
+            return redirect($application->getTestHubUrl())
+                ->with('error', $application->getTestAccessBlockedReason('papi') ?? 'Akses tes tidak tersedia.');
+        }
+
         $scores = $this->calculatePapiScore($request->answers);
 
         $testResult->update([
@@ -136,10 +153,21 @@ class PapiController extends Controller
 
     public function autoSave(Request $request, $testId)
     {
-        $testResult = \App\Models\PsychologicalTestResult::find($testId);
+        $testResult = PsychologicalTestResult::with('jobApplication')->find($testId);
+        $application = $testResult?->jobApplication;
+
+        if (
+            !$testResult
+            || !$application
+            || $application->user_id !== auth()->id()
+            || $testResult->test_type !== 'papi'
+            || !$application->canSubmitPsychologicalTest('papi', $testResult->started_at)
+        ) {
+            return response()->json(['status' => 'error', 'message' => 'Akses tes tidak diizinkan atau sedang dikunci.'], 403);
+        }
 
         // Pastikan tes ditemukan dan belum berstatus completed
-        if ($testResult && $testResult->status !== 'completed') {
+        if ($testResult->status !== 'completed') {
             // Update HANYA kolom answers saja, status tetap in_progress
             $testResult->update([
                 'answers' => $request->answers
@@ -201,16 +229,19 @@ class PapiController extends Controller
     {
         abort_if($application->user_id !== auth()->id(), 403);
         $application->loadMissing('job');
-        $assessments = $this->buildAssessments($application);
+        $assessments = $application->buildAssessmentModules();
 
         return Inertia::render('Seeker/Tests/Completed', [
             'testName' => 'Tes PAPI Kostick',
             'application' => [
                 'id' => $application->id,
-                'job_title' => $application->job?->title ?? 'Lowongan',
+                'job_title' => $application->display_title,
+                'is_internal_assessment' => $application->isInternalAssessment(),
             ],
             'assessments' => $assessments,
             'allCompleted' => collect($assessments)->every(fn ($a) => $a['completed']),
+            'returnUrl' => $application->getTestHubUrl(),
+            'returnLabel' => $application->isInternalAssessment() ? 'Pusat Psikotes' : 'Detail Lamaran',
         ]);
     }
 

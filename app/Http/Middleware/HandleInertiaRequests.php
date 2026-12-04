@@ -3,8 +3,10 @@
 namespace App\Http\Middleware;
 
 use App\Models\Company;
+use App\Models\JobApplication;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Schema;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -38,6 +40,59 @@ class HandleInertiaRequests extends Middleware
             $siteSettings = null;
         }
 
+        $hasAssessmentMenu = false;
+        $activeAssessmentsCount = 0;
+
+        if ($user && $user->isSeeker()) {
+            try {
+                $assessmentQuery = $user->applications()
+                    ->whereIn('status', [
+                        JobApplication::STATUS_TEST_INVITED,
+                        JobApplication::STATUS_TEST_IN_PROGRESS,
+                        JobApplication::STATUS_TEST_COMPLETED,
+                    ]);
+
+                if (Schema::hasColumn('job_applications', 'test_access_enabled')) {
+                    $assessmentQuery->where('test_access_enabled', true)
+                        ->where(function ($q) {
+                            $q->where('status', JobApplication::STATUS_TEST_COMPLETED);
+
+                            if (Schema::hasColumn('job_applications', 'test_expires_at')) {
+                                $q->orWhere(function ($open) {
+                                    $open->whereIn('status', [
+                                        JobApplication::STATUS_TEST_INVITED,
+                                        JobApplication::STATUS_TEST_IN_PROGRESS,
+                                    ])->where(fn ($exp) => $exp->whereNull('test_expires_at')->orWhere('test_expires_at', '>=', now()));
+                                });
+                            } else {
+                                $q->orWhereIn('status', [
+                                    JobApplication::STATUS_TEST_INVITED,
+                                    JobApplication::STATUS_TEST_IN_PROGRESS,
+                                ]);
+                            }
+                        });
+                }
+
+                $hasAssessmentMenu = (clone $assessmentQuery)->exists();
+
+                $openQuery = $user->applications()
+                    ->whereIn('status', [
+                        JobApplication::STATUS_TEST_INVITED,
+                        JobApplication::STATUS_TEST_IN_PROGRESS,
+                    ]);
+                if (Schema::hasColumn('job_applications', 'test_access_enabled')) {
+                    $openQuery->where('test_access_enabled', true);
+                }
+                if (Schema::hasColumn('job_applications', 'test_expires_at')) {
+                    $openQuery->where(fn ($q) => $q->whereNull('test_expires_at')->orWhere('test_expires_at', '>=', now()));
+                }
+                $activeAssessmentsCount = $openQuery->count();
+            } catch (\Throwable $e) {
+                $hasAssessmentMenu = false;
+                $activeAssessmentsCount = 0;
+            }
+        }
+
         return [
             ...parent::share($request),
             'auth' => [
@@ -51,6 +106,8 @@ class HandleInertiaRequests extends Middleware
                     'is_admin' => $user->isAdmin(),
                     'is_staff' => $user->isStaff(),
                     'is_seeker' => $user->isSeeker(),
+                    'has_assessment_menu' => $hasAssessmentMenu,
+                    'active_assessments_count' => $activeAssessmentsCount,
                 ] : null,
             ],
             'siteSettings' => $siteSettings ? [

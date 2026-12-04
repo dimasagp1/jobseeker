@@ -102,9 +102,9 @@ class JobController extends Controller
 
         $isProfileComplete = $profileStatus['foto'] && $profileStatus['deskripsi'] && $profileStatus['resume'];
 
-        $hasApplied = $user->applications()->where('job_id', $job->id)->exists();
-        $isAcceptedSomewhere = $user->applications()->where('status', 'accepted')->exists();
-        $hasActiveApplication = $user->applications()->whereNotIn('status', ['rejected', 'accepted'])->exists();
+        $hasApplied = $user->applications()->recruitment()->where('job_id', $job->id)->exists();
+        $isAcceptedSomewhere = $user->applications()->recruitment()->where('status', 'accepted')->exists();
+        $hasActiveApplication = $user->applications()->recruitment()->whereNotIn('status', ['rejected', 'accepted'])->exists();
         $isSaved = $user->savedJobs()->where('jobs.id', $job->id)->exists();
 
         $job->increment('views');
@@ -154,12 +154,12 @@ class JobController extends Controller
             return redirect()->route('seeker.jobs.show', $job)->with('error', 'Lengkapi foto profil, ringkasan, dan CV Anda terlebih dahulu.');
         }
 
-        $hasActiveApplication = $user->applications()->whereNotIn('status', ['rejected', 'accepted'])->exists();
+        $hasActiveApplication = $user->applications()->recruitment()->whereNotIn('status', ['rejected', 'accepted'])->exists();
         if ($hasActiveApplication) {
             return redirect()->route('seeker.jobs.show', $job)->with('error', 'Anda masih memiliki lamaran yang sedang diproses.');
         }
 
-        if ($user->applications()->where('job_id', $job->id)->exists()) {
+        if ($user->applications()->recruitment()->where('job_id', $job->id)->exists()) {
             return redirect()->route('seeker.jobs.show', $job)->with('error', 'Anda sudah melamar posisi ini.');
         }
 
@@ -195,7 +195,7 @@ class JobController extends Controller
         $user = Auth::user();
         $profile = $user->seekerProfile;
 
-        if ($user->applications()->whereNotIn('status', ['rejected', 'accepted'])->exists()) {
+        if ($user->applications()->recruitment()->whereNotIn('status', ['rejected', 'accepted'])->exists()) {
             return redirect()->route('seeker.jobs.show', $job)->with('error', 'Gagal: Anda memiliki lamaran aktif.');
         }
 

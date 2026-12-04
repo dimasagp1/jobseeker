@@ -33,7 +33,7 @@ const statusTone = (status) => {
                     <UserAvatar :src="user.avatar_url" :name="user.name" size="lg" />
                     <div>
                         <h1 class="text-base font-semibold tracking-tight text-zinc-950 dark:text-white">{{ user.name }}</h1>
-                        <p class="text-xs text-zinc-500">{{ user.email }} · Kelengkapan profil {{ metrics.profileCompleteness }}%</p>
+                        <p class="text-xs text-zinc-500">{{ user.email }} · Kelengkapan profil {{ metrics.profileCompleteness ?? metrics.profileScore }}%</p>
                     </div>
                 </div>
                 <Link
@@ -54,14 +54,25 @@ const statusTone = (status) => {
                     <div>
                         <p class="text-xs font-semibold text-zinc-950 dark:text-white">
                             {{ testInvitation.status === 'test_in_progress' ? 'Lanjutkan Tes Psikotes Anda' : 'Undangan Tes Psikotes Tersedia' }}
+                            <span
+                                v-if="testInvitation.is_internal_assessment"
+                                class="ml-1.5 rounded border border-brand/30 bg-brand/10 px-1.5 py-0.5 text-[10px] font-semibold text-brand-fg"
+                            >
+                                Karyawan Internal
+                            </span>
                         </p>
                         <p class="mt-0.5 text-xs text-zinc-600 dark:text-zinc-400">
-                            Posisi: <strong>{{ testInvitation.job_title }}</strong>. Selesaikan seluruh modul asesmen melalui halaman detail lamaran.
+                            {{ testInvitation.is_internal_assessment ? 'Sesi Asesmen:' : 'Posisi:' }}
+                            <strong>{{ testInvitation.job_title }}</strong>.
+                            <template v-if="testInvitation.expires_formatted">
+                                Batas pengerjaan: <strong>{{ testInvitation.expires_formatted }}</strong>.
+                            </template>
+                            Selesaikan modul psikotes Anda melalui Assessment Center.
                         </p>
                     </div>
                 </div>
                 <Link
-                    :href="`/seeker/applications/${testInvitation.id}`"
+                    :href="testInvitation.target_url || `/seeker/applications/${testInvitation.id}`"
                     class="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-md bg-brand px-3.5 text-xs font-medium text-white transition hover:bg-brand-hover"
                 >
                     <span>Buka Assessment Center</span>

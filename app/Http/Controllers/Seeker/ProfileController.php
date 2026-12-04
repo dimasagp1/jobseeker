@@ -31,7 +31,7 @@ class ProfileController extends Controller
 
         $profile->load(['experiences', 'educations', 'skills']);
 
-        $isLocked = $user->applications()->where('status', 'pending')->exists();
+        $isLocked = $user->applications()->recruitment()->where('status', 'pending')->exists();
 
         $points = 0;
         $totalPoints = 5;
@@ -97,7 +97,7 @@ class ProfileController extends Controller
         $user = Auth::user();
         $profile = $this->resolveProfile($user);
 
-        if ($user->applications()->where('status', 'pending')->exists()) {
+        if ($user->applications()->recruitment()->where('status', 'pending')->exists()) {
             return redirect()->back()->with('error', 'Profil dikunci karena Anda memiliki lamaran aktif.');
         }
 

@@ -24,8 +24,8 @@ class ApplicationStatusUpdatedMail extends Mailable
 
     public function envelope(): Envelope
     {
-        $jobTitle = $this->application->job->title ?? 'Lowongan';
-        $companyName = $this->application->job->company->name ?? 'Perusahaan';
+        $jobTitle = $this->application->display_title ?? 'Lowongan';
+        $companyName = $this->application->job?->company?->company_name ?? $this->application->job?->company?->name ?? config('app.name', 'Perusahaan');
 
         $subject = match ($this->application->status) {
             'pending'          => "Konfirmasi Lamaran Kerja: {$jobTitle} - {$companyName}",

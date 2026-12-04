@@ -67,6 +67,16 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'verified', 'role:su
     Route::get('applications/{application}/download-cv', [\App\Http\Controllers\Admin\ApplicationController::class, 'downloadCv'])->name('applications.download-cv');
     Route::get('applications/{application}/download-cover-letter', [\App\Http\Controllers\Admin\ApplicationController::class, 'downloadCoverLetter'])->name('applications.download-cover-letter');
 
+    // Psikotes Karyawan Internal (Akses Admin HR & Superadmin)
+    Route::prefix('assessments')->name('assessments.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Admin\EmployeeAssessmentController::class, 'index'])->name('index');
+        Route::post('/', [\App\Http\Controllers\Admin\EmployeeAssessmentController::class, 'store'])->name('store');
+        Route::put('/{application}', [\App\Http\Controllers\Admin\EmployeeAssessmentController::class, 'update'])->name('update');
+        Route::post('/{application}/toggle-access', [\App\Http\Controllers\Admin\EmployeeAssessmentController::class, 'toggleAccess'])->name('toggle-access');
+        Route::post('/{application}/reset-tests', [\App\Http\Controllers\Admin\EmployeeAssessmentController::class, 'resetTests'])->name('reset-tests');
+        Route::delete('/{application}', [\App\Http\Controllers\Admin\EmployeeAssessmentController::class, 'destroy'])->name('destroy');
+    });
+
     // Export PDF Hasil Psikotes (DomPDF Blade)
     Route::get('applications/{application}/kraepelin-pdf', [KraepelinController::class, 'exportPdf'])->name('applications.kraepelin-pdf');
     Route::get('applications/{application}/msdt-pdf', [\App\Http\Controllers\Seeker\MsdtController::class, 'exportPdf'])->name('applications.msdt-pdf');
@@ -127,6 +137,7 @@ Route::prefix('seeker')->name('seeker.')->middleware(['auth', 'verified', 'role:
     Route::get('/applications', [\App\Http\Controllers\Seeker\ApplicationController::class, 'index'])->name('applications.index');
     Route::get('/applications/{application}', [\App\Http\Controllers\Seeker\ApplicationController::class, 'show'])->name('applications.show');
     Route::delete('/applications/{application}', [\App\Http\Controllers\Seeker\ApplicationController::class, 'destroy'])->name('applications.destroy');
+    Route::get('/assessments', [\App\Http\Controllers\Seeker\AssessmentController::class, 'index'])->name('assessments.index');
     Route::get('/saved-jobs', [\App\Http\Controllers\Seeker\SavedJobController::class, 'index'])->name('saved-jobs.index');
 
     // ---------------- TES PSIKOLOGI ----------------

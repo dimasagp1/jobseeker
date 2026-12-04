@@ -1,7 +1,7 @@
 <script setup>
 import { ref } from 'vue';
 import { Head, Link } from '@inertiajs/vue3';
-import { ArrowLeft, ArrowRight, CheckCircle2, ChevronDown, ChevronUp, ExternalLink, FileText } from 'lucide-vue-next';
+import { ArrowLeft, ArrowRight, CheckCircle2, ChevronDown, ChevronUp, Clock, ExternalLink, FileText, Lock } from 'lucide-vue-next';
 import SeekerLayout from '@/Layouts/SeekerLayout.vue';
 import ApplicationQuestionnaireView from '@/Components/ApplicationQuestionnaireView.vue';
 
@@ -69,9 +69,25 @@ const showQuestionnaire = ref(true);
 
             <!-- Assessment Center (4 Psychological Tests) -->
             <section v-if="application.show_assessments" class="space-y-3 rounded-lg border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-950">
-                <div>
-                    <h2 class="text-sm font-semibold text-zinc-950 dark:text-white">Pusat Tes Psikotes (Assessment Center)</h2>
-                    <p class="mt-0.5 text-zinc-500">Kerjakan seluruh modul berikut pada tempat tenang dan koneksi internet stabil.</p>
+                <div class="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                        <h2 class="text-sm font-semibold text-zinc-950 dark:text-white">Pusat Tes Psikotes (Assessment Center)</h2>
+                        <p class="mt-0.5 text-zinc-500">Kerjakan seluruh modul berikut pada tempat tenang dan koneksi internet stabil.</p>
+                    </div>
+                    <span
+                        v-if="application.test_expires_formatted"
+                        class="inline-flex items-center gap-1 rounded border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-[11px] text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300"
+                    >
+                        <Clock class="h-3 w-3" /> Batas: {{ application.test_expires_formatted }}
+                    </span>
+                </div>
+
+                <div
+                    v-if="application.blocked_reason && application.status !== 'test_completed'"
+                    class="flex items-start gap-2 rounded-md border border-rose-200 bg-rose-50 p-3 text-rose-800 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-200"
+                >
+                    <Lock class="mt-0.5 h-4 w-4 shrink-0" />
+                    <span>{{ application.blocked_reason }}</span>
                 </div>
 
                 <div class="grid grid-cols-1 gap-3 pt-2 sm:grid-cols-2">
@@ -89,15 +105,24 @@ const showQuestionnaire = ref(true);
                                 >
                                     <CheckCircle2 class="h-3 w-3" /> Selesai
                                 </span>
-                                <span v-else class="rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:border-amber-900 dark:bg-amber-950/60 dark:text-amber-300">
+                                <span
+                                    v-else-if="test.can_start !== false"
+                                    class="rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:border-amber-900 dark:bg-amber-950/60 dark:text-amber-300"
+                                >
                                     Menunggu
+                                </span>
+                                <span
+                                    v-else
+                                    class="inline-flex items-center gap-1 rounded border border-zinc-200 bg-zinc-50 px-2 py-0.5 text-[11px] font-medium text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900"
+                                >
+                                    <Lock class="h-3 w-3" /> Terkunci
                                 </span>
                             </div>
                             <p class="mt-1 text-zinc-500">{{ test.desc }}</p>
                         </div>
 
                         <Link
-                            v-if="!test.completed"
+                            v-if="!test.completed && test.can_start !== false"
                             :href="test.url"
                             class="inline-flex h-8 items-center justify-center gap-1.5 rounded-md bg-brand px-3 font-medium text-white transition hover:bg-brand-hover"
                         >

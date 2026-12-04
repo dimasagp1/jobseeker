@@ -6,6 +6,7 @@ const props = defineProps({
     psychological: { type: Object, required: true },
     candidate: { type: Object, required: true },
     job: { type: Object, required: true },
+    requiredTests: { type: Array, default: () => ['kraepelin', 'disc', 'msdt', 'papi'] },
 });
 
 const subTab = ref('summary');
@@ -15,7 +16,17 @@ const disc = computed(() => props.psychological?.disc || null);
 const msdt = computed(() => props.psychological?.msdt || null);
 const papi = computed(() => props.psychological?.papi || null);
 
-const completedCount = computed(() => [kra.value, disc.value, msdt.value, papi.value].filter(Boolean).length);
+const activeModules = computed(() =>
+    [
+        { key: 'kraepelin', label: 'Kraepelin', done: !!kra.value },
+        { key: 'disc', label: 'DISC', done: !!disc.value },
+        { key: 'msdt', label: 'MSDT', done: !!msdt.value },
+        { key: 'papi', label: 'PAPI', done: !!papi.value },
+    ].filter((m) => props.requiredTests.includes(m.key) || m.done)
+);
+
+const completedCount = computed(() => activeModules.value.filter((m) => m.done).length);
+const targetCount = computed(() => activeModules.value.length || 4);
 
 const kraChartMeta = computed(() => {
     const arr = kra.value?.results_chart || [];
@@ -73,17 +84,12 @@ function printReport() {
             <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-zinc-200 bg-zinc-50/70 p-3.5 dark:border-zinc-800 dark:bg-zinc-900/50">
                 <div class="flex flex-wrap items-center gap-2">
                     <span class="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
-                        Kelengkapan Asesmen: <strong class="text-brand-fg tabular-nums">{{ completedCount }}/4</strong>
+                        Kelengkapan Asesmen: <strong class="text-brand-fg tabular-nums">{{ completedCount }}/{{ targetCount }}</strong>
                     </span>
                     <span class="text-zinc-300 dark:text-zinc-700">|</span>
                     <div class="flex flex-wrap gap-1">
                         <span
-                            v-for="item in [
-                                { key: 'kraepelin', label: 'Kraepelin', done: !!kra },
-                                { key: 'disc', label: 'DISC', done: !!disc },
-                                { key: 'msdt', label: 'MSDT', done: !!msdt },
-                                { key: 'papi', label: 'PAPI', done: !!papi },
-                            ]"
+                            v-for="item in activeModules"
                             :key="item.key"
                             class="inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[11px] font-medium"
                             :class="

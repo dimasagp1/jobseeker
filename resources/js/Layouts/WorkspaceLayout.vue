@@ -5,6 +5,7 @@ import {
     LayoutDashboard,
     Briefcase,
     FileSignature,
+    ClipboardCheck,
     Users,
     Building2,
     Tags,
@@ -48,6 +49,7 @@ const menuGroups = computed(() => [
         items: [
             { href: '/admin/jobs', label: 'Daftar Lowongan', icon: Briefcase, match: '/admin/jobs' },
             { href: '/admin/applications', label: 'Data Lamaran', icon: FileSignature, match: '/admin/applications' },
+            { href: '/admin/assessments', label: 'Psikotes Karyawan', icon: ClipboardCheck, match: '/admin/assessments' },
         ],
     },
     {

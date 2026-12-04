@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Seeker;
 
 use App\Http\Controllers\Controller;
 use App\Models\Job;
+use App\Models\JobApplication;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -19,14 +20,19 @@ class DashboardController extends Controller
         }
 
         $recentApplications = $user->applications()
+            ->recruitment()
             ->with(['job.company', 'job.location'])
             ->latest()
             ->take(5)
             ->get();
 
-        $testInvitation = $recentApplications
-            ->whereIn('status', ['test_invited', 'test_in_progress'])
-            ->first();
+        $testInvitation = $user->applications()
+            ->with(['job'])
+            ->whereIn('status', [JobApplication::STATUS_TEST_INVITED, JobApplication::STATUS_TEST_IN_PROGRESS])
+            ->where('test_access_enabled', true)
+            ->latest()
+            ->get()
+            ->first(fn (JobApplication $app) => $app->isTestAccessOpen());
 
         $profileScore = 0;
         if ($user->avatar) $profileScore += 25;
@@ -53,19 +59,26 @@ class DashboardController extends Controller
 
         return Inertia::render('Seeker/Dashboard', [
             'metrics' => [
-                'totalApplications' => $user->applications()->count(),
-                'pendingApplications' => $user->applications()->where('status', 'pending')->count(),
+                'totalApplications' => $user->applications()->recruitment()->count(),
+                'pendingApplications' => $user->applications()->recruitment()->where('status', 'pending')->count(),
                 'shortlistedApplications' => $user->applications()
+                    ->recruitment()
                     ->whereIn('status', ['shortlisted', 'test_invited', 'test_in_progress', 'interview'])
                     ->count(),
-                'acceptedApplications' => $user->applications()->where('status', 'accepted')->count(),
+                'acceptedApplications' => $user->applications()->recruitment()->where('status', 'accepted')->count(),
                 'savedJobs' => $user->savedJobs()->count(),
                 'profileScore' => $profileScore,
+                'profileCompleteness' => $profileScore,
             ],
             'testInvitation' => $testInvitation ? [
                 'id' => $testInvitation->id,
                 'status' => $testInvitation->status,
-                'job_title' => $testInvitation->job?->title ?? 'Posisi Terkait',
+                'is_internal_assessment' => $testInvitation->isInternalAssessment(),
+                'job_title' => $testInvitation->display_title,
+                'expires_formatted' => $testInvitation->test_expires_at?->translatedFormat('d M Y, H:i'),
+                'target_url' => $testInvitation->isInternalAssessment()
+                    ? route('seeker.assessments.index')
+                    : route('seeker.applications.show', $testInvitation->id),
             ] : null,
             'recentApplications' => $recentApplications->map(fn ($app) => [
                 'id' => $app->id,
