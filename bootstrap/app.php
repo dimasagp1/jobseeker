@@ -22,6 +22,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'role' => \App\Http\Middleware\CheckRole::class,
+            'external.seeker' => \App\Http\Middleware\EnsureExternalSeeker::class,
             'seeker.profile' => \App\Http\Middleware\CheckSeekerProfile::class,
             'prevent.multiple.accepted' => \App\Http\Middleware\PreventMultipleAcceptedApplications::class,
         ]);

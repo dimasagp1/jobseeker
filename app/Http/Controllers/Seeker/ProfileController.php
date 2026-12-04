@@ -31,16 +31,24 @@ class ProfileController extends Controller
 
         $profile->load(['experiences', 'educations', 'skills']);
 
+        $isInternalEmployee = $user->isInternalEmployee();
         $isLocked = $user->applications()->recruitment()->where('status', 'pending')->exists();
 
         $points = 0;
-        $totalPoints = 5;
-
-        if ($user->avatar) $points++;
-        if ($profile->summary) $points++;
-        if ($profile->phone && ($profile->address || $profile->home_location_details)) $points++;
-        if ($profile->experiences->count() > 0 || $profile->educations->count() > 0) $points++;
-        if ($profile->resume_path) $points++;
+        if ($isInternalEmployee) {
+            $totalPoints = 4;
+            if ($user->avatar) $points++;
+            if ($profile->summary) $points++;
+            if ($profile->phone && ($profile->address || $profile->home_location_details)) $points++;
+            if ($profile->current_job || $profile->experiences->count() > 0 || $profile->educations->count() > 0) $points++;
+        } else {
+            $totalPoints = 5;
+            if ($user->avatar) $points++;
+            if ($profile->summary) $points++;
+            if ($profile->phone && ($profile->address || $profile->home_location_details)) $points++;
+            if ($profile->experiences->count() > 0 || $profile->educations->count() > 0) $points++;
+            if ($profile->resume_path) $points++;
+        }
 
         $completeness = (int) round(($points / $totalPoints) * 100);
 
@@ -51,11 +59,13 @@ class ProfileController extends Controller
         };
 
         return Inertia::render('Seeker/Profile/Edit', [
+            'isInternalEmployee' => $isInternalEmployee,
             'profileData' => [
                 'name' => $user->name,
                 'email' => $user->email,
                 'avatar_url' => $user->avatar ? asset('storage/' . $user->avatar) : null,
                 'phone' => $profile->phone ?? '',
+                'current_job' => $profile->current_job ?? '',
                 'home_location_details' => $profile->home_location_details ?? '',
                 'address' => $profile->address ?? '',
                 'date_of_birth' => $profile->birth_date ? \Carbon\Carbon::parse($profile->birth_date)->format('Y-m-d') : '',
@@ -105,6 +115,7 @@ class ProfileController extends Controller
             'name'                  => 'nullable|string|max:255',
             'avatar'                => 'nullable|image|mimes:jpeg,png,jpg,webp|max:4096',
             'phone'                 => 'nullable|string|max:20',
+            'current_job'           => 'nullable|string|max:255',
             'home_location_details' => 'nullable|string|max:255',
             'address'               => 'nullable|string|max:1000',
             'date_of_birth'         => 'nullable|date',
@@ -145,6 +156,7 @@ class ProfileController extends Controller
         // --- UPDATE TABEL SEEKER PROFILES ---
         // Identitas Dasar
         if ($request->has('phone')) $profile->phone = $request->phone;
+        if ($request->has('current_job')) $profile->current_job = $request->current_job;
         if ($request->has('home_location_details')) $profile->home_location_details = $request->home_location_details;
         if ($request->has('address')) $profile->address = $request->address;
         if ($request->has('date_of_birth')) $profile->birth_date = $request->date_of_birth;

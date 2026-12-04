@@ -72,6 +72,7 @@ class EmployeeAssessmentTest extends TestCase
 
         $employee = User::where('email', $email)->firstOrFail();
         $this->assertSame('seeker', $employee->role);
+        $this->assertTrue($employee->is_internal_employee);
         $this->assertNotNull($employee->email_verified_at);
 
         $session = JobApplication::where('user_id', $employee->id)->firstOrFail();
@@ -81,12 +82,37 @@ class EmployeeAssessmentTest extends TestCase
         $this->assertSame(['disc', 'papi'], $session->getEffectiveRequiredTests());
         $this->assertTrue($session->isTestAccessOpen());
 
+        // Dashboard menyesuaikan khusus Karyawan Internal (tanpa lowongan/lamaran)
+        $this->actingAs($employee)
+            ->get(route('seeker.dashboard'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Seeker/Dashboard')
+                ->where('auth.user.is_internal_employee', true)
+                ->where('auth.user.has_assessment_menu', true)
+                ->where('auth.user.active_assessments_count', 1)
+                ->where('isInternalEmployee', true)
+                ->where('internalSummary.openSessions', 1)
+                ->where('internalSummary.modulesCompleted', 0)
+                ->where('internalSummary.modulesTotal', 2)
+                ->where('internalSummary.currentJob', 'Operator Produksi')
+                ->has('internalSessions', 1)
+                ->has('recentApplications', 0)
+                ->has('featuredJobs', 0)
+            );
+
+        // Route Lowongan, Lamaran & Tersimpan dialihkan untuk Karyawan Internal
+        $this->actingAs($employee)->get(route('seeker.jobs.index'))->assertRedirect(route('seeker.assessments.index'));
+        $this->actingAs($employee)->get(route('seeker.applications.index'))->assertRedirect(route('seeker.assessments.index'));
+        $this->actingAs($employee)->get(route('seeker.saved-jobs.index'))->assertRedirect(route('seeker.assessments.index'));
+
         // Karyawan langsung melihat menu Psikotes & hanya modul DISC + PAPI
         $this->actingAs($employee)
             ->get(route('seeker.assessments.index'))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Seeker/Assessments/Index')
+                ->where('auth.user.is_internal_employee', true)
                 ->where('auth.user.has_assessment_menu', true)
                 ->where('auth.user.active_assessments_count', 1)
                 ->where('sessions.0.id', $session->id)
@@ -153,20 +179,24 @@ class EmployeeAssessmentTest extends TestCase
                 ->where('testInvitation', null)
             );
 
-        // Admin membuka akses untuk akun terdaftar
+        // Admin membuka akses untuk akun terdaftar & menandai sebagai Karyawan Internal (Opsi A)
         $this->actingAs($admin)
             ->post(route('admin.assessments.store'), [
                 'mode' => 'existing',
                 'user_id' => $employee->id,
+                'is_internal_employee' => true,
                 'assessment_title' => 'Promosi Supervisor QC',
                 'required_tests' => ['disc'],
                 'test_access_enabled' => true,
             ])
             ->assertRedirect(route('admin.assessments.index'));
 
+        $employee->refresh();
+        $this->assertTrue($employee->is_internal_employee);
+
         $session = JobApplication::internalAssessment()->where('user_id', $employee->id)->firstOrFail();
 
-        // Admin mengunci akses → karyawan langsung terblokir & menu hilang
+        // Admin mengunci akses → menu tetap tampil dengan status Terkunci, badge 0, dan akses tes diblokir
         $this->actingAs($admin)
             ->post(route('admin.assessments.toggle-access', $session))
             ->assertRedirect();
@@ -178,8 +208,20 @@ class EmployeeAssessmentTest extends TestCase
             ->get(route('seeker.dashboard'))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->where('auth.user.has_assessment_menu', false)
+                ->where('auth.user.is_internal_employee', true)
+                ->where('auth.user.has_assessment_menu', true)
+                ->where('auth.user.active_assessments_count', 0)
                 ->where('testInvitation', null)
+                ->where('blockedSession.id', $session->id)
+                ->where('blockedSession.test_access_enabled', false)
+            );
+
+        $this->actingAs($employee)
+            ->get(route('seeker.assessments.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('sessions.0.test_access_enabled', false)
+                ->where('sessions.0.modules.0.can_start', false)
             );
 
         $this->actingAs($employee)

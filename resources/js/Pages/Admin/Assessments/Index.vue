@@ -111,12 +111,35 @@ const form = useForm({
     password: '',
     phone: '',
     current_job: '',
+    is_internal_employee: true,
     assessment_title: '',
     required_tests: ['kraepelin', 'disc', 'msdt', 'papi'],
     test_expires_at: '',
     test_access_enabled: true,
     notes: '',
 });
+
+watch(
+    () => form.mode,
+    (mode) => {
+        if (editingItem.value) return;
+        if (mode === 'new') {
+            form.is_internal_employee = true;
+        } else {
+            const matched = props.existingUsers.find((u) => String(u.id) === String(form.user_id));
+            form.is_internal_employee = matched ? Boolean(matched.is_internal_employee) : false;
+        }
+    }
+);
+
+watch(
+    () => form.user_id,
+    (uid) => {
+        if (editingItem.value || form.mode !== 'existing') return;
+        const matched = props.existingUsers.find((u) => String(u.id) === String(uid));
+        form.is_internal_employee = matched ? Boolean(matched.is_internal_employee) : false;
+    }
+);
 
 function generatePassword() {
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
@@ -133,6 +156,7 @@ function openCreate(defaultMode = 'existing') {
     form.reset();
     form.clearErrors();
     form.mode = defaultMode;
+    form.is_internal_employee = defaultMode === 'new';
     form.required_tests = ['kraepelin', 'disc', 'msdt', 'papi'];
     form.test_access_enabled = true;
     generatePassword();
@@ -419,7 +443,15 @@ function filteredExistingUsers() {
                                 <div class="flex items-center gap-2.5">
                                     <UserAvatar :src="item.employee_avatar_url" :name="item.employee_name" size="sm" />
                                     <div class="min-w-0">
-                                        <p class="truncate font-semibold text-zinc-900 dark:text-zinc-100">{{ item.employee_name }}</p>
+                                        <div class="flex flex-wrap items-center gap-1.5">
+                                            <p class="truncate font-semibold text-zinc-900 dark:text-zinc-100">{{ item.employee_name }}</p>
+                                            <span
+                                                v-if="item.is_internal_employee"
+                                                class="rounded border border-brand/30 bg-brand/10 px-1.5 py-0.5 text-[10px] font-semibold text-brand-fg"
+                                            >
+                                                Internal
+                                            </span>
+                                        </div>
                                         <p class="truncate text-[11px] text-zinc-500">{{ item.employee_email }}</p>
                                     </div>
                                 </div>
@@ -667,6 +699,14 @@ function filteredExistingUsers() {
                                 <p class="text-[11px] text-zinc-500">Nonaktifkan jika ingin menyiapkan sesi dulu sebelum dibuka.</p>
                             </div>
                             <input v-model="form.test_access_enabled" type="checkbox" class="rounded border-zinc-300 text-brand focus:ring-brand" />
+                        </label>
+
+                        <label v-if="!editingItem" class="flex items-center justify-between rounded-md border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 dark:border-zinc-800 dark:bg-zinc-900">
+                            <div class="pr-3">
+                                <p class="font-semibold text-zinc-900 dark:text-zinc-100">Tandai sebagai Karyawan Internal</p>
+                                <p class="text-[11px] text-zinc-500">Sembunyikan menu Lowongan, Lamaran &amp; Tersimpan serta tampilkan Dashboard khusus Karyawan.</p>
+                            </div>
+                            <input v-model="form.is_internal_employee" type="checkbox" class="rounded border-zinc-300 text-brand focus:ring-brand" />
                         </label>
                     </div>
                 </div>

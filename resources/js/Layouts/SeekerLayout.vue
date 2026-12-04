@@ -10,6 +10,7 @@ const page = usePage();
 const site = computed(() => page.props.siteSettings || {});
 const user = computed(() => page.props.auth?.user || {});
 const currentUrl = computed(() => page.url);
+const isInternalEmployee = computed(() => Boolean(user.value?.is_internal_employee));
 const hasAssessmentMenu = computed(() => Boolean(user.value?.has_assessment_menu));
 const activeAssessmentsCount = computed(() => Number(user.value?.active_assessments_count || 0));
 
@@ -21,6 +22,27 @@ const isItemActive = (item) => {
 };
 
 const navItems = computed(() => {
+    if (isInternalEmployee.value) {
+        return [
+            { href: '/seeker/dashboard', label: 'Beranda', icon: Home, match: '/seeker/dashboard' },
+            {
+                href: '/seeker/assessments',
+                label: 'Psikotes',
+                icon: ClipboardCheck,
+                match: '/seeker/assessments',
+                prefixes: [
+                    '/seeker/assessments',
+                    '/seeker/kraepelin-test',
+                    '/seeker/disc-test',
+                    '/seeker/msdt-test',
+                    '/seeker/papi-test',
+                ],
+                badge: activeAssessmentsCount.value > 0 ? activeAssessmentsCount.value : null,
+            },
+            { href: '/seeker/profile', label: 'Profil', icon: User, match: '/seeker/profile' },
+        ];
+    }
+
     const items = [
         { href: '/seeker/dashboard', label: 'Beranda', icon: Home, match: '/seeker/dashboard' },
         { href: '/seeker/jobs', label: 'Lowongan', icon: Briefcase, match: '/seeker/jobs' },
@@ -50,6 +72,14 @@ const navItems = computed(() => {
     );
 
     return items;
+});
+
+const mobileGridClass = computed(() => {
+    const count = navItems.value.length;
+    if (count === 3) return 'grid-cols-3';
+    if (count === 4) return 'grid-cols-4';
+    if (count >= 6) return 'grid-cols-6';
+    return 'grid-cols-5';
 });
 
 function logout() {
@@ -129,7 +159,7 @@ function logout() {
         <!-- Mobile Bottom Navigation -->
         <nav
             class="fixed inset-x-0 bottom-0 z-30 grid border-t border-zinc-200 bg-white px-1 py-1.5 dark:border-zinc-800 dark:bg-zinc-950 md:hidden"
-            :class="hasAssessmentMenu ? 'grid-cols-6' : 'grid-cols-5'"
+            :class="mobileGridClass"
         >
             <Link
                 v-for="item in navItems"

@@ -45,35 +45,19 @@ class HandleInertiaRequests extends Middleware
 
         if ($user && $user->isSeeker()) {
             try {
-                $assessmentQuery = $user->applications()
-                    ->whereIn('status', [
+                $assessmentQuery = $user->applications()->where(function ($q) {
+                    $q->whereIn('status', [
                         JobApplication::STATUS_TEST_INVITED,
                         JobApplication::STATUS_TEST_IN_PROGRESS,
                         JobApplication::STATUS_TEST_COMPLETED,
                     ]);
 
-                if (Schema::hasColumn('job_applications', 'test_access_enabled')) {
-                    $assessmentQuery->where('test_access_enabled', true)
-                        ->where(function ($q) {
-                            $q->where('status', JobApplication::STATUS_TEST_COMPLETED);
+                    if (Schema::hasColumn('job_applications', 'application_type')) {
+                        $q->orWhere('application_type', JobApplication::TYPE_INTERNAL_ASSESSMENT);
+                    }
+                });
 
-                            if (Schema::hasColumn('job_applications', 'test_expires_at')) {
-                                $q->orWhere(function ($open) {
-                                    $open->whereIn('status', [
-                                        JobApplication::STATUS_TEST_INVITED,
-                                        JobApplication::STATUS_TEST_IN_PROGRESS,
-                                    ])->where(fn ($exp) => $exp->whereNull('test_expires_at')->orWhere('test_expires_at', '>=', now()));
-                                });
-                            } else {
-                                $q->orWhereIn('status', [
-                                    JobApplication::STATUS_TEST_INVITED,
-                                    JobApplication::STATUS_TEST_IN_PROGRESS,
-                                ]);
-                            }
-                        });
-                }
-
-                $hasAssessmentMenu = (clone $assessmentQuery)->exists();
+                $hasAssessmentMenu = $user->isInternalEmployee() || $assessmentQuery->exists();
 
                 $openQuery = $user->applications()
                     ->whereIn('status', [
@@ -88,7 +72,7 @@ class HandleInertiaRequests extends Middleware
                 }
                 $activeAssessmentsCount = $openQuery->count();
             } catch (\Throwable $e) {
-                $hasAssessmentMenu = false;
+                $hasAssessmentMenu = $user->isInternalEmployee();
                 $activeAssessmentsCount = 0;
             }
         }
@@ -106,6 +90,7 @@ class HandleInertiaRequests extends Middleware
                     'is_admin' => $user->isAdmin(),
                     'is_staff' => $user->isStaff(),
                     'is_seeker' => $user->isSeeker(),
+                    'is_internal_employee' => $user->isInternalEmployee(),
                     'has_assessment_menu' => $hasAssessmentMenu,
                     'active_assessments_count' => $activeAssessmentsCount,
                 ] : null,

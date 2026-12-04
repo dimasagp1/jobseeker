@@ -127,18 +127,21 @@ Route::prefix('seeker')->name('seeker.')->middleware(['auth', 'verified', 'role:
     Route::post('/profile/certificate', [\App\Http\Controllers\Seeker\ProfileController::class, 'storeCertificate'])->name('profile.certificate.store');
     Route::delete('/profile/certificate/{certificate}', [\App\Http\Controllers\Seeker\ProfileController::class, 'destroyCertificate'])->name('profile.certificate.destroy');
 
-    // Jobs & Applications
-    Route::get('/jobs', [\App\Http\Controllers\Seeker\JobController::class, 'index'])->name('jobs.index');
-    Route::get('/jobs/{job}', [\App\Http\Controllers\Seeker\JobController::class, 'show'])->name('jobs.show');
-    Route::post('/jobs/{job}/save', [\App\Http\Controllers\Seeker\JobController::class, 'save'])->name('jobs.save');
-    Route::delete('/jobs/{job}/unsave', [\App\Http\Controllers\Seeker\JobController::class, 'unsave'])->name('jobs.unsave');
-    Route::get('/jobs/{job}/apply', [\App\Http\Controllers\Seeker\JobController::class, 'showApplyForm'])->name('jobs.apply.form');
-    Route::post('/jobs/{job}/submit', [\App\Http\Controllers\Seeker\JobController::class, 'submitApplication'])->name('jobs.apply.submit');
-    Route::get('/applications', [\App\Http\Controllers\Seeker\ApplicationController::class, 'index'])->name('applications.index');
-    Route::get('/applications/{application}', [\App\Http\Controllers\Seeker\ApplicationController::class, 'show'])->name('applications.show');
-    Route::delete('/applications/{application}', [\App\Http\Controllers\Seeker\ApplicationController::class, 'destroy'])->name('applications.destroy');
+    // Jobs & Applications (Khusus Pelamar Eksternal, disembunyikan untuk Karyawan Internal)
+    Route::middleware(['external.seeker'])->group(function () {
+        Route::get('/jobs', [\App\Http\Controllers\Seeker\JobController::class, 'index'])->name('jobs.index');
+        Route::get('/jobs/{job}', [\App\Http\Controllers\Seeker\JobController::class, 'show'])->name('jobs.show');
+        Route::post('/jobs/{job}/save', [\App\Http\Controllers\Seeker\JobController::class, 'save'])->name('jobs.save');
+        Route::delete('/jobs/{job}/unsave', [\App\Http\Controllers\Seeker\JobController::class, 'unsave'])->name('jobs.unsave');
+        Route::get('/jobs/{job}/apply', [\App\Http\Controllers\Seeker\JobController::class, 'showApplyForm'])->name('jobs.apply.form');
+        Route::post('/jobs/{job}/submit', [\App\Http\Controllers\Seeker\JobController::class, 'submitApplication'])->name('jobs.apply.submit');
+        Route::get('/applications', [\App\Http\Controllers\Seeker\ApplicationController::class, 'index'])->name('applications.index');
+        Route::get('/applications/{application}', [\App\Http\Controllers\Seeker\ApplicationController::class, 'show'])->name('applications.show');
+        Route::delete('/applications/{application}', [\App\Http\Controllers\Seeker\ApplicationController::class, 'destroy'])->name('applications.destroy');
+        Route::get('/saved-jobs', [\App\Http\Controllers\Seeker\SavedJobController::class, 'index'])->name('saved-jobs.index');
+    });
+
     Route::get('/assessments', [\App\Http\Controllers\Seeker\AssessmentController::class, 'index'])->name('assessments.index');
-    Route::get('/saved-jobs', [\App\Http\Controllers\Seeker\SavedJobController::class, 'index'])->name('saved-jobs.index');
 
     // ---------------- TES PSIKOLOGI ----------------
     Route::prefix('kraepelin-test')->name('kraepelin.')->group(function () {

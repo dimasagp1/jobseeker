@@ -16,6 +16,7 @@ class User extends Authenticatable
         'email',
         'password',
         'role',
+        'is_internal_employee',
         'avatar',
         'is_active',
     ];
@@ -28,6 +29,7 @@ class User extends Authenticatable
     protected $casts = [
         'email_verified_at' => 'datetime',
         'password' => 'hashed',
+        'is_internal_employee' => 'boolean',
         'is_active' => 'boolean',
     ];
 
@@ -103,5 +105,10 @@ class User extends Authenticatable
     public function isSeeker(): bool
     {
         return $this->role === 'seeker';
+    }
+
+    public function isInternalEmployee(): bool
+    {
+        return $this->isSeeker() && (bool) $this->is_internal_employee;
     }
 }

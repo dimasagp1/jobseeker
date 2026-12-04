@@ -31,6 +31,7 @@ const form = useForm({
     name: '',
     email: '',
     role: 'admin',
+    is_internal_employee: false,
     password: '',
     password_confirmation: '',
     is_active: true,
@@ -40,6 +41,7 @@ function openCreate() {
     editingUser.value = null;
     form.reset();
     form.role = 'admin';
+    form.is_internal_employee = false;
     form.is_active = true;
     form.clearErrors();
     drawerOpen.value = true;
@@ -50,6 +52,7 @@ function openEdit(user) {
     form.name = user.name;
     form.email = user.email;
     form.role = user.role;
+    form.is_internal_employee = Boolean(user.is_internal_employee);
     form.password = '';
     form.password_confirmation = '';
     form.is_active = user.is_active;
@@ -166,9 +169,17 @@ const roleBadge = (role) => {
                                 </div>
                             </td>
                             <td class="px-4 py-3">
-                                <span class="rounded border px-2 py-0.5 text-[11px] font-medium uppercase" :class="roleBadge(u.role)">
-                                    {{ u.role }}
-                                </span>
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <span class="rounded border px-2 py-0.5 text-[11px] font-medium uppercase" :class="roleBadge(u.role)">
+                                        {{ u.role }}
+                                    </span>
+                                    <span
+                                        v-if="u.role === 'seeker' && u.is_internal_employee"
+                                        class="rounded border border-brand/30 bg-brand/10 px-1.5 py-0.5 text-[10px] font-semibold text-brand-fg"
+                                    >
+                                        Karyawan Internal
+                                    </span>
+                                </div>
                             </td>
                             <td class="px-4 py-3">
                                 <button
@@ -256,9 +267,16 @@ const roleBadge = (role) => {
                         <select v-model="form.role" class="h-9 w-full rounded-md border-zinc-300 bg-white px-3 text-sm dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100">
                             <option value="superadmin">Superadmin (Kontrol Penuh Data Master)</option>
                             <option value="admin">Admin HR (Rekrutmen, Lokasi & Referensi)</option>
-                            <option value="seeker">Pelamar (Seeker)</option>
+                            <option value="seeker">Pelamar / Karyawan (Seeker)</option>
                         </select>
                     </div>
+                    <label v-if="form.role === 'seeker'" class="flex items-start justify-between gap-3 rounded-md border border-zinc-200 bg-zinc-50 px-3 py-2.5 dark:border-zinc-800 dark:bg-zinc-900">
+                        <div>
+                            <p class="font-medium text-zinc-900 dark:text-zinc-100">Karyawan Internal</p>
+                            <p class="text-[11px] text-zinc-500">Hanya akses Beranda, Psikotes &amp; Profil (sembunyikan menu Lowongan/Lamaran).</p>
+                        </div>
+                        <input v-model="form.is_internal_employee" type="checkbox" class="mt-0.5 rounded border-zinc-300 text-brand focus:ring-brand dark:border-zinc-700 dark:bg-zinc-900" />
+                    </label>
                     <div>
                         <label class="mb-1 block font-medium text-zinc-700 dark:text-zinc-300">
                             Kata Sandi {{ editingUser ? '(Opsional)' : '' }}

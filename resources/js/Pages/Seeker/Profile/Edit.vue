@@ -7,6 +7,7 @@ import UserAvatar from '@/Components/UserAvatar.vue';
 import AvatarCropperModal from '@/Components/AvatarCropperModal.vue';
 
 const props = defineProps({
+    isInternalEmployee: { type: Boolean, default: false },
     profileData: { type: Object, required: true },
     isLocked: { type: Boolean, default: false },
     completeness: { type: Number, default: 0 },
@@ -25,6 +26,7 @@ const bioForm = useForm({
     _method: 'PATCH',
     name: props.profileData.name,
     phone: props.profileData.phone,
+    current_job: props.profileData.current_job || '',
     home_location_details: props.profileData.home_location_details,
     address: props.profileData.address,
     date_of_birth: props.profileData.date_of_birth,
@@ -112,8 +114,12 @@ function delSkill(id) {
                 <div class="flex items-center gap-3.5">
                     <UserAvatar :src="displayAvatarUrl" :name="bioForm.name || profileData.name" size="lg" />
                     <div>
-                        <h1 class="text-xl font-semibold tracking-tight text-zinc-950 dark:text-white">Profil &amp; Portofolio CV</h1>
-                        <p class="mt-0.5 text-zinc-500">Lengkapi foto, ringkasan diri, dan CV PDF untuk dapat melamar lowongan.</p>
+                        <h1 class="text-xl font-semibold tracking-tight text-zinc-950 dark:text-white">
+                            {{ isInternalEmployee ? 'Profil Karyawan' : 'Profil & Portofolio CV' }}
+                        </h1>
+                        <p class="mt-0.5 text-zinc-500">
+                            {{ isInternalEmployee ? 'Lengkapi foto profil, kontak, jabatan, dan alamat domisili Anda untuk data kepegawaian internal.' : 'Lengkapi foto, ringkasan diri, dan CV PDF untuk dapat melamar lowongan.' }}
+                        </p>
                     </div>
                 </div>
                 <div class="w-40">
@@ -208,6 +214,16 @@ function delSkill(id) {
                     <div><label class="mb-1 block font-medium">Nomor Telepon / WhatsApp</label><input v-model="bioForm.phone" :disabled="isLocked" type="text" class="h-9 w-full rounded-md border-zinc-300 bg-white px-3 text-sm dark:border-zinc-700 dark:bg-zinc-900" /></div>
                     <div><label class="mb-1 block font-medium">Kota / Wilayah Domisili</label><input v-model="bioForm.home_location_details" :disabled="isLocked" type="text" placeholder="Contoh: Purbalingga, Jawa Tengah" class="h-9 w-full rounded-md border-zinc-300 bg-white px-3 text-sm dark:border-zinc-700 dark:bg-zinc-900" /></div>
                     <div><label class="mb-1 block font-medium">Tanggal Lahir</label><input v-model="bioForm.date_of_birth" :disabled="isLocked" type="date" class="h-9 w-full rounded-md border-zinc-300 bg-white px-3 text-sm dark:border-zinc-700 dark:bg-zinc-900" /></div>
+                    <div v-if="isInternalEmployee"><label class="mb-1 block font-medium">Jabatan / Divisi</label><input v-model="bioForm.current_job" :disabled="isLocked" type="text" placeholder="Contoh: Operator QC" class="h-9 w-full rounded-md border-zinc-300 bg-white px-3 text-sm dark:border-zinc-700 dark:bg-zinc-900" /></div>
+                    <div>
+                        <label class="mb-1 block font-medium">Jenis Kelamin</label>
+                        <select v-model="bioForm.gender" :disabled="isLocked" class="h-9 w-full rounded-md border-zinc-300 bg-white px-3 text-sm dark:border-zinc-700 dark:bg-zinc-900">
+                            <option value="">Pilih</option>
+                            <option value="Laki-laki">Laki-laki</option>
+                            <option value="Perempuan">Perempuan</option>
+                        </select>
+                    </div>
+                    <div v-if="!isInternalEmployee"><label class="mb-1 block font-medium">Ekspektasi Gaji (Rp)</label><input v-model="bioForm.expected_salary" :disabled="isLocked" type="number" class="h-9 w-full rounded-md border-zinc-300 bg-white px-3 text-sm dark:border-zinc-700 dark:bg-zinc-900" /></div>
                     <div class="sm:col-span-2">
                         <label class="mb-1 block font-medium">Alamat Domisili</label>
                         <textarea
@@ -219,18 +235,9 @@ function delSkill(id) {
                         />
                         <p v-if="bioForm.errors.address" class="mt-1 text-[11px] font-medium text-rose-600">{{ bioForm.errors.address }}</p>
                     </div>
-                    <div>
-                        <label class="mb-1 block font-medium">Jenis Kelamin</label>
-                        <select v-model="bioForm.gender" :disabled="isLocked" class="h-9 w-full rounded-md border-zinc-300 bg-white px-3 text-sm dark:border-zinc-700 dark:bg-zinc-900">
-                            <option value="">Pilih</option>
-                            <option value="Laki-laki">Laki-laki</option>
-                            <option value="Perempuan">Perempuan</option>
-                        </select>
-                    </div>
-                    <div><label class="mb-1 block font-medium">Ekspektasi Gaji (Rp)</label><input v-model="bioForm.expected_salary" :disabled="isLocked" type="number" class="h-9 w-full rounded-md border-zinc-300 bg-white px-3 text-sm dark:border-zinc-700 dark:bg-zinc-900" /></div>
                     <div class="sm:col-span-2"><label class="mb-1 block font-medium">Ringkasan Diri (Tentang Saya)</label><textarea v-model="bioForm.about" :disabled="isLocked" rows="3" class="w-full rounded-md border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900" /></div>
                     <div class="sm:col-span-2">
-                        <label class="mb-1 block font-medium">Resume / CV (PDF/DOCX)</label>
+                        <label class="mb-1 block font-medium">{{ isInternalEmployee ? 'Dokumen CV / Portofolio (Opsional, PDF/DOCX)' : 'Resume / CV (PDF/DOCX)' }}</label>
                         <input type="file" accept=".pdf,.doc,.docx" :disabled="isLocked" @change="bioForm.resume = $event.target.files[0]" class="w-full text-xs text-zinc-500" />
                         <a v-if="profileData.resume_url" :href="profileData.resume_url" target="_blank" class="mt-1 inline-flex items-center gap-1 font-medium text-brand-fg hover:underline">
                             <FileText class="h-3 w-3" /> {{ profileData.resume_filename }}

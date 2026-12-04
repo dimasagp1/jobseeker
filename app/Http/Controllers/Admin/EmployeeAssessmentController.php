@@ -78,6 +78,7 @@ class EmployeeAssessmentController extends Controller
                     'employee_name' => $app->user?->name ?? 'Karyawan',
                     'employee_email' => $app->user?->email ?? '-',
                     'employee_avatar_url' => $app->user?->avatar ? asset('storage/' . $app->user->avatar) : null,
+                    'is_internal_employee' => (bool) $app->user?->is_internal_employee,
                     'assessment_title' => $app->display_title,
                     'status' => $app->status,
                     'status_label' => $app->status_label,
@@ -111,11 +112,12 @@ class EmployeeAssessmentController extends Controller
             ->where('is_active', true)
             ->with('seekerProfile:user_id,phone,current_job')
             ->orderBy('name')
-            ->get(['id', 'name', 'email'])
+            ->get(['id', 'name', 'email', 'is_internal_employee'])
             ->map(fn (User $u) => [
                 'id' => $u->id,
                 'name' => $u->name,
                 'email' => $u->email,
+                'is_internal_employee' => (bool) $u->is_internal_employee,
                 'phone' => $u->seekerProfile?->phone,
                 'current_job' => $u->seekerProfile?->current_job,
             ])
@@ -141,6 +143,7 @@ class EmployeeAssessmentController extends Controller
             'required_tests.*' => ['required', 'string', Rule::in(JobApplication::ALL_TEST_MODULES)],
             'test_expires_at' => ['nullable', 'date'],
             'test_access_enabled' => ['nullable', 'boolean'],
+            'is_internal_employee' => ['nullable', 'boolean'],
             'notes' => ['nullable', 'string', 'max:2000'],
         ];
 
@@ -173,16 +176,19 @@ class EmployeeAssessmentController extends Controller
         $modules = array_values(array_unique($validated['required_tests']));
         $expiresAt = !empty($validated['test_expires_at']) ? Carbon::parse($validated['test_expires_at']) : null;
         $accessEnabled = $request->has('test_access_enabled') ? $request->boolean('test_access_enabled') : true;
+        $hasInternalFlag = $request->has('is_internal_employee');
+        $isInternalFlag = $request->boolean('is_internal_employee', $mode === 'new');
 
         $createdCredentials = null;
 
-        DB::transaction(function () use ($mode, $validated, $modules, $expiresAt, $accessEnabled, &$createdCredentials) {
+        DB::transaction(function () use ($mode, $validated, $modules, $expiresAt, $accessEnabled, $hasInternalFlag, $isInternalFlag, &$createdCredentials) {
             if ($mode === 'new') {
                 $user = User::create([
                     'name' => trim($validated['name']),
                     'email' => strtolower(trim($validated['email'])),
                     'password' => Hash::make($validated['password']),
                     'role' => 'seeker',
+                    'is_internal_employee' => $isInternalFlag,
                     'is_active' => true,
                 ]);
                 $user->forceFill(['email_verified_at' => now()])->save();
@@ -207,6 +213,9 @@ class EmployeeAssessmentController extends Controller
                 ];
             } else {
                 $user = User::findOrFail($validated['user_id']);
+                if ($hasInternalFlag && (bool) $user->is_internal_employee !== $isInternalFlag) {
+                    $user->update(['is_internal_employee' => $isInternalFlag]);
+                }
             }
 
             JobApplication::create([
@@ -245,6 +254,7 @@ class EmployeeAssessmentController extends Controller
             'required_tests.*' => ['required', 'string', Rule::in(JobApplication::ALL_TEST_MODULES)],
             'test_expires_at' => ['nullable', 'date'],
             'test_access_enabled' => ['nullable', 'boolean'],
+            'is_internal_employee' => ['nullable', 'boolean'],
             'notes' => ['nullable', 'string', 'max:2000'],
         ]);
 

@@ -38,6 +38,7 @@ class UserController extends Controller
                 'email' => $u->email,
                 'avatar_url' => $u->avatar ? asset('storage/' . $u->avatar) : null,
                 'role' => $u->role,
+                'is_internal_employee' => (bool) $u->is_internal_employee,
                 'is_active' => (bool) $u->is_active,
                 'applications_count' => $u->applications_count ?? 0,
                 'phone' => $u->seekerProfile?->phone,
@@ -69,6 +70,7 @@ class UserController extends Controller
             'email' => 'required|string|email|max:255|unique:users',
             'password' => 'required|string|min:8|confirmed',
             'role' => 'required|in:superadmin,admin,seeker',
+            'is_internal_employee' => 'nullable|boolean',
         ]);
 
         User::create([
@@ -76,6 +78,7 @@ class UserController extends Controller
             'email' => $request->email,
             'password' => Hash::make($request->password),
             'role' => $request->role,
+            'is_internal_employee' => $request->role === 'seeker' && $request->boolean('is_internal_employee'),
             'is_active' => true,
             'email_verified_at' => now(),
         ]);
@@ -126,6 +129,7 @@ class UserController extends Controller
             'email' => 'required|string|email|max:255|unique:users,email,' . $user->id,
             'password' => 'nullable|string|min:8|confirmed',
             'role' => 'required|in:superadmin,admin,seeker',
+            'is_internal_employee' => 'nullable|boolean',
             'is_active' => 'nullable|boolean',
         ]);
 
@@ -133,6 +137,7 @@ class UserController extends Controller
             'name' => $request->name,
             'email' => $request->email,
             'role' => $request->role,
+            'is_internal_employee' => $request->role === 'seeker' ? $request->boolean('is_internal_employee', $user->is_internal_employee) : false,
             'is_active' => $request->boolean('is_active', $user->is_active),
         ];
 
