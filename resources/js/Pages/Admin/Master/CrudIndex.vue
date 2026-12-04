@@ -1,8 +1,9 @@
 <script setup>
 import { ref } from 'vue';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
-import { Plus, Search, Pencil, Trash2, X } from 'lucide-vue-next';
+import { Plus, Search, Pencil, Trash2 } from 'lucide-vue-next';
 import WorkspaceLayout from '@/Layouts/WorkspaceLayout.vue';
+import ModalDialog from '@/Components/ModalDialog.vue';
 
 const props = defineProps({
     title: { type: String, required: true },
@@ -158,15 +159,15 @@ function removeItem(item) {
             </div>
         </div>
 
-        <!-- Slide-Over Drawer -->
-        <div v-if="drawerOpen" class="fixed inset-0 z-50 flex justify-end bg-black/40">
-            <div class="flex h-full w-full max-w-md flex-col border-l border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950">
-                <div class="flex items-center justify-between border-b border-zinc-200 px-5 py-4 dark:border-zinc-800">
-                    <h3 class="text-sm font-semibold">{{ editing ? `Edit ${title}` : `Tambah ${title}` }}</h3>
-                    <button type="button" @click="drawerOpen = false" class="p-1 text-zinc-500"><X class="h-4 w-4" /></button>
-                </div>
-
-                <form @submit.prevent="submit" class="flex-1 space-y-4 overflow-y-auto p-5 text-xs">
+        <!-- Centered Popup Modal -->
+        <ModalDialog
+            :open="drawerOpen"
+            :title="editing ? `Edit ${title}` : `Tambah ${title}`"
+            :subtitle="subtitle"
+            @close="drawerOpen = false"
+        >
+            <form @submit.prevent="submit" class="flex min-h-0 flex-1 flex-col overflow-hidden text-xs">
+                <div class="flex-1 space-y-4 overflow-y-auto p-5">
                     <div>
                         <label class="mb-1 block font-medium text-zinc-700 dark:text-zinc-300">Nama</label>
                         <input v-model="form.name" type="text" required class="h-9 w-full rounded-md border-zinc-300 bg-white px-3 text-sm dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100" />
@@ -180,14 +181,15 @@ function removeItem(item) {
                         <input v-model="form.is_active" type="checkbox" class="rounded border-zinc-300 text-brand focus:ring-brand dark:border-zinc-700 dark:bg-zinc-900" />
                         <span>Status aktif</span>
                     </label>
-                    <div class="flex justify-end gap-2 border-t border-zinc-200 pt-4 dark:border-zinc-800">
-                        <button type="button" @click="drawerOpen = false" class="h-9 rounded-md border border-zinc-200 px-3.5 font-medium dark:border-zinc-800">Batal</button>
-                        <button type="submit" :disabled="form.processing" class="h-9 rounded-md bg-brand px-4 font-semibold text-white hover:bg-brand-hover disabled:opacity-60">
-                            {{ form.processing ? 'Menyimpan...' : 'Simpan' }}
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </div>
+                </div>
+
+                <div class="flex shrink-0 justify-end gap-2 border-t border-zinc-200 bg-zinc-50/70 px-5 py-3.5 dark:border-zinc-800 dark:bg-zinc-900/50">
+                    <button type="button" @click="drawerOpen = false" class="h-9 rounded-md border border-zinc-200 bg-white px-3.5 font-medium hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-950">Batal</button>
+                    <button type="submit" :disabled="form.processing" class="h-9 rounded-md bg-brand px-4 font-semibold text-white hover:bg-brand-hover disabled:opacity-60">
+                        {{ form.processing ? 'Menyimpan...' : 'Simpan' }}
+                    </button>
+                </div>
+            </form>
+        </ModalDialog>
     </WorkspaceLayout>
 </template>

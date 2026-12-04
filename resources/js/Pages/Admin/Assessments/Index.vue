@@ -21,6 +21,7 @@ import {
 } from 'lucide-vue-next';
 import WorkspaceLayout from '@/Layouts/WorkspaceLayout.vue';
 import UserAvatar from '@/Components/UserAvatar.vue';
+import ModalDialog from '@/Components/ModalDialog.vue';
 import { copyToClipboard } from '@/composables/useClipboard';
 
 const props = defineProps({
@@ -519,24 +520,16 @@ function filteredExistingUsers() {
             </div>
         </div>
 
-        <!-- Slide-Over Drawer: Buka Akses / Edit Sesi -->
-        <div v-if="drawerOpen" class="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-[1px]">
-            <div class="flex h-full w-full max-w-md flex-col bg-white shadow-xl dark:bg-zinc-950">
-                <div class="flex items-center justify-between border-b border-zinc-200 px-5 py-4 dark:border-zinc-800">
-                    <div>
-                        <h3 class="text-sm font-semibold text-zinc-950 dark:text-white">
-                            {{ editingItem ? 'Edit Sesi Psikotes Karyawan' : 'Buka Akses Psikotes Karyawan' }}
-                        </h3>
-                        <p class="mt-0.5 text-[11px] text-zinc-500">
-                            {{ editingItem ? editingItem.employee_name : 'Pilih akun terdaftar atau buat akun karyawan baru sekaligus.' }}
-                        </p>
-                    </div>
-                    <button type="button" @click="drawerOpen = false" class="rounded p-1 text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-900">
-                        <X class="h-4 w-4" />
-                    </button>
-                </div>
-
-                <form @submit.prevent="submitDrawer" class="flex-1 space-y-4 overflow-y-auto p-5 text-xs">
+        <!-- Centered Popup Modal: Buka Akses / Edit Sesi -->
+        <ModalDialog
+            :open="drawerOpen"
+            :title="editingItem ? 'Edit Sesi Psikotes Karyawan' : 'Buka Akses Psikotes Karyawan'"
+            :subtitle="editingItem ? editingItem.employee_name : 'Pilih akun terdaftar atau buat akun karyawan baru sekaligus.'"
+            max-width="max-w-lg"
+            @close="drawerOpen = false"
+        >
+            <form @submit.prevent="submitDrawer" class="flex min-h-0 flex-1 flex-col overflow-hidden text-xs">
+                <div class="flex-1 space-y-4 overflow-y-auto p-5">
                     <!-- Mode Switcher (Create only) -->
                     <div v-if="!editingItem" class="grid grid-cols-2 gap-1 rounded-md border border-zinc-200 bg-zinc-50 p-1 dark:border-zinc-800 dark:bg-zinc-900">
                         <button
@@ -676,34 +669,27 @@ function filteredExistingUsers() {
                             <input v-model="form.test_access_enabled" type="checkbox" class="rounded border-zinc-300 text-brand focus:ring-brand" />
                         </label>
                     </div>
-
-                    <div class="flex justify-end gap-2 border-t border-zinc-200 pt-4 dark:border-zinc-800">
-                        <button type="button" @click="drawerOpen = false" class="h-9 rounded-md border border-zinc-200 px-4 font-medium dark:border-zinc-800">
-                            Batal
-                        </button>
-                        <button type="submit" :disabled="form.processing" class="h-9 rounded-md bg-brand px-4 font-semibold text-white hover:bg-brand-hover disabled:opacity-60">
-                            {{ form.processing ? 'Menyimpan...' : editingItem ? 'Simpan Perubahan' : 'Simpan & Buka Akses' }}
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </div>
-
-        <!-- Modal Reset / Tes Ulang Modul -->
-        <div v-if="resetModalItem" class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-[1px]">
-            <div class="w-full max-w-md space-y-4 rounded-lg border border-zinc-200 bg-white p-5 text-xs shadow-xl dark:border-zinc-800 dark:bg-zinc-950">
-                <div class="flex items-start justify-between gap-2">
-                    <div>
-                        <h3 class="text-sm font-semibold text-zinc-950 dark:text-white">Reset / Tes Ulang Modul</h3>
-                        <p class="mt-0.5 text-zinc-500">
-                            Pilih modul milik <strong>{{ resetModalItem.employee_name }}</strong> yang ingin direset. Data jawaban lama pada modul terpilih akan dihapus dan akses dibuka kembali.
-                        </p>
-                    </div>
-                    <button type="button" @click="resetModalItem = null" class="rounded p-1 text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-900">
-                        <X class="h-4 w-4" />
-                    </button>
                 </div>
 
+                <div class="flex shrink-0 justify-end gap-2 border-t border-zinc-200 bg-zinc-50/70 px-5 py-3.5 dark:border-zinc-800 dark:bg-zinc-900/50">
+                    <button type="button" @click="drawerOpen = false" class="h-9 rounded-md border border-zinc-200 bg-white px-4 font-medium hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-950">
+                        Batal
+                    </button>
+                    <button type="submit" :disabled="form.processing" class="h-9 rounded-md bg-brand px-4 font-semibold text-white hover:bg-brand-hover disabled:opacity-60">
+                        {{ form.processing ? 'Menyimpan...' : editingItem ? 'Simpan Perubahan' : 'Simpan & Buka Akses' }}
+                    </button>
+                </div>
+            </form>
+        </ModalDialog>
+
+        <!-- Modal Reset / Tes Ulang Modul -->
+        <ModalDialog
+            :open="Boolean(resetModalItem)"
+            title="Reset / Tes Ulang Modul"
+            :subtitle="resetModalItem ? `Pilih modul milik ${resetModalItem.employee_name} yang ingin direset. Data jawaban lama pada modul terpilih akan dihapus dan akses dibuka kembali.` : ''"
+            @close="resetModalItem = null"
+        >
+            <div v-if="resetModalItem" class="space-y-4 p-5 text-xs">
                 <div class="grid grid-cols-2 gap-2">
                     <button
                         v-for="mod in MODULE_OPTIONS.filter((m) => resetModalItem.required_tests.includes(m.key))"
@@ -734,6 +720,6 @@ function filteredExistingUsers() {
                     </button>
                 </div>
             </div>
-        </div>
+        </ModalDialog>
     </WorkspaceLayout>
 </template>
