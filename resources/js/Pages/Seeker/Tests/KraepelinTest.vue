@@ -30,6 +30,7 @@ const saveStatus = ref(''); // '' | 'saving' | 'saved'
 
 let timerId = null;
 let keepAliveId = null;
+let colEndsAt = null;
 let bypassBeforeUnload = false;
 
 const progressPercent = computed(() => {
@@ -45,6 +46,8 @@ function saveToLocal() {
             storageKey,
             JSON.stringify({
                 col: currentCol.value,
+                colEndsAt,
+                cheatWarnings: cheatWarnings.value,
                 answers: { ...answers },
             })
         );
@@ -70,6 +73,7 @@ function loadSavedProgress() {
 
     // 2. Overlay dengan progres terbaru di localStorage (lebih mutakhir per ketikan)
     let restoredLocalCol = false;
+    let storedColEndsAt = null;
     try {
         const raw = localStorage.getItem(storageKey);
         if (raw) {
@@ -81,6 +85,12 @@ function loadSavedProgress() {
                 currentCol.value = parsed.col;
                 restoredLocalCol = true;
             }
+            if (typeof parsed.colEndsAt === 'number' && Number.isFinite(parsed.colEndsAt)) {
+                storedColEndsAt = parsed.colEndsAt;
+            }
+            if (typeof parsed.cheatWarnings === 'number' && parsed.cheatWarnings > 0) {
+                cheatWarnings.value = Math.floor(parsed.cheatWarnings);
+            }
         }
     } catch {
         // Ignore corrupt cache
@@ -89,6 +99,37 @@ function loadSavedProgress() {
     if (!restoredLocalCol && maxServerCol >= 0 && maxServerCol < totalColumns.value) {
         currentCol.value = maxServerCol;
     }
+
+    // Jika sebelumnya sudah mencapai batas peringatan pengawasan (3x), langsung kirim
+    if (cheatWarnings.value >= 3) {
+        timeLeft.value = 0;
+        return { initialSeconds: 0, shouldFinishNow: true, autoCheatFinish: true };
+    }
+
+    // Lanjutkan sisa detik kolom aktif berdasarkan timestamp batas akhir kolom
+    if (storedColEndsAt !== null) {
+        const remainingMs = storedColEndsAt - Date.now();
+        if (remainingMs > 0) {
+            const remainingSec = Math.max(
+                1,
+                Math.min(props.columnTimeLimit, Math.ceil(remainingMs / 1000))
+            );
+            return { initialSeconds: remainingSec, shouldFinishNow: false, autoCheatFinish: false };
+        }
+
+        // Waktu kolom aktif sudah habis selama halaman dimuat ulang -> kunci kolom tersebut dan maju ke kolom berikutnya
+        if (currentCol.value + 1 < totalColumns.value) {
+            currentCol.value += 1;
+            return { initialSeconds: props.columnTimeLimit, shouldFinishNow: false, autoCheatFinish: false };
+        }
+
+        // Kolom terakhir (K-50) sudah habis waktunya -> langsung kirim jawaban tersimpan
+        colEndsAt = storedColEndsAt;
+        timeLeft.value = 0;
+        return { initialSeconds: 0, shouldFinishNow: true, autoCheatFinish: false };
+    }
+
+    return { initialSeconds: props.columnTimeLimit, shouldFinishNow: false, autoCheatFinish: false };
 }
 
 async function syncProgressToServer() {
@@ -152,30 +193,39 @@ function focusColumnStart(col) {
     });
 }
 
-function startColumnTimer() {
+function startColumnTimer(initialSeconds = props.columnTimeLimit) {
     if (timerId) clearInterval(timerId);
-    timeLeft.value = props.columnTimeLimit;
+    const clampedSeconds = Math.max(1, Math.min(props.columnTimeLimit, Math.ceil(initialSeconds)));
+    colEndsAt = Date.now() + clampedSeconds * 1000;
+    timeLeft.value = clampedSeconds;
+    saveToLocal();
     focusColumnStart(currentCol.value);
 
     timerId = setInterval(() => {
-        timeLeft.value -= 1;
-        if (timeLeft.value <= 0) {
+        const remaining = Math.max(0, Math.ceil((colEndsAt - Date.now()) / 1000));
+        timeLeft.value = remaining;
+        if (remaining <= 0) {
             clearInterval(timerId);
+            timerId = null;
             moveToNextColumn();
         }
-    }, 1000);
+    }, 250);
 }
 
 function moveToNextColumn() {
-    saveToLocal();
     if (currentCol.value + 1 < totalColumns.value) {
         currentCol.value += 1;
+        colEndsAt = null;
+        saveToLocal();
         // Cadangkan ke server tiap 2 kolom (tiap ±60 detik) agar sesi tetap aktif & data aman
         if (currentCol.value % 2 === 0) {
             syncProgressToServer();
         }
-        startColumnTimer();
+        startColumnTimer(props.columnTimeLimit);
     } else {
+        colEndsAt = Date.now();
+        timeLeft.value = 0;
+        saveToLocal();
         finishTest();
     }
 }
@@ -221,8 +271,9 @@ function resumeTest() {
 }
 
 function handleVisibilityChange() {
-    if (document.hidden && !isSubmitting.value) {
+    if (document.hidden && !isSubmitting.value && !bypassBeforeUnload) {
         cheatWarnings.value += 1;
+        saveToLocal();
         showWarningModal.value = true;
         if (cheatWarnings.value >= 3) {
             setTimeout(() => finishTest(), 1800);
@@ -294,16 +345,25 @@ async function finishTest() {
 
 onMounted(() => {
     isOffline.value = !navigator.onLine;
-    loadSavedProgress();
-    startColumnTimer();
-    // Ping keep-alive & autosave berkala tiap 2 menit sebagai pengaman tambahan sesi 25 menit
-    keepAliveId = setInterval(() => {
-        syncProgressToServer();
-    }, 120000);
     document.addEventListener('visibilitychange', handleVisibilityChange);
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
     window.addEventListener('beforeunload', handleBeforeUnload);
+
+    const restored = loadSavedProgress();
+    if (restored.shouldFinishNow) {
+        if (restored.autoCheatFinish) {
+            showWarningModal.value = true;
+        }
+        finishTest();
+        return;
+    }
+
+    startColumnTimer(restored.initialSeconds);
+    // Ping keep-alive & autosave berkala tiap 2 menit sebagai pengaman tambahan sesi 25 menit
+    keepAliveId = setInterval(() => {
+        syncProgressToServer();
+    }, 120000);
 });
 
 onBeforeUnmount(() => {
