@@ -90,6 +90,7 @@ class KraepelinController extends Controller
         }
 
         $questions = is_string($test->questions) ? json_decode($test->questions, true) : $test->questions;
+        $saved = is_string($test->answers) ? json_decode($test->answers, true) : $test->answers;
 
         return Inertia::render('Seeker/Tests/KraepelinTest', [
             'application' => [
@@ -99,7 +100,10 @@ class KraepelinController extends Controller
             ],
             'testId' => $test->id,
             'questions' => $questions ?? [],
+            'savedAnswers' => is_array($saved) ? $saved : [],
             'submitUrl' => route('seeker.kraepelin.submit', $test->id),
+            'autoSaveUrl' => route('seeker.kraepelin.autosave', $test->id),
+            'refreshCsrfUrl' => route('seeker.session.refresh-csrf'),
             'columnTimeLimit' => 30,
         ]);
     }
@@ -107,6 +111,51 @@ class KraepelinController extends Controller
     private function checkAndUpgradeStatus($application)
     {
         $application->checkAndUpdateTestStatus();
+    }
+
+    public function autoSave(Request $request, $testId)
+    {
+        $test = KraepelinTest::with('jobApplication')->find($testId);
+        $application = $test?->jobApplication;
+
+        if (
+            !$test
+            || !$application
+            || $application->user_id !== Auth::id()
+            || !$application->canSubmitPsychologicalTest('kraepelin', $test->started_at)
+        ) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Akses tes tidak diizinkan atau sedang dikunci.',
+            ], 403);
+        }
+
+        if ($test->completed_at !== null) {
+            return response()->json([
+                'status' => 'completed',
+                'redirect' => route('seeker.kraepelin.completed', $test->job_application_id),
+            ]);
+        }
+
+        $userAnswers = $request->input('answers', []);
+        if (is_string($userAnswers)) {
+            $userAnswers = json_decode($userAnswers, true);
+        }
+
+        if (!is_array($userAnswers)) {
+            $userAnswers = [];
+        }
+
+        $test->update([
+            'answers' => $userAnswers,
+            'total_answered' => count($userAnswers),
+        ]);
+
+        return response()->json([
+            'status' => 'success',
+            'saved_count' => count($userAnswers),
+            'csrf_token' => csrf_token(),
+        ]);
     }
 
     public function submitTest(Request $request, $testId)

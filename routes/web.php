@@ -142,11 +142,18 @@ Route::prefix('seeker')->name('seeker.')->middleware(['auth', 'verified', 'role:
     });
 
     Route::get('/assessments', [\App\Http\Controllers\Seeker\AssessmentController::class, 'index'])->name('assessments.index');
+    Route::get('/session/refresh-csrf', function () {
+        return response()->json([
+            'status' => 'ok',
+            'csrf_token' => csrf_token(),
+        ]);
+    })->name('session.refresh-csrf');
 
     // ---------------- TES PSIKOLOGI ----------------
     Route::prefix('kraepelin-test')->name('kraepelin.')->group(function () {
         Route::get('/{application}/instructions', [KraepelinController::class, 'showInstructions'])->name('instructions');
         Route::get('/{application}/start', [KraepelinController::class, 'startTest'])->name('start');
+        Route::post('/{testId}/autosave', [KraepelinController::class, 'autoSave'])->name('autosave');
         Route::post('/{testId}/submit', [KraepelinController::class, 'submitTest'])->name('submit');
         Route::get('/{application}/completed', [KraepelinController::class, 'showCompleted'])->name('completed');
     });

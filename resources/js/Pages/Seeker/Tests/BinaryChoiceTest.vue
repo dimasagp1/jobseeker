@@ -2,6 +2,7 @@
 import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue';
 import { Head, router } from '@inertiajs/vue3';
 import { Clock, CheckCircle2, Send, Loader2, AlertCircle } from 'lucide-vue-next';
+import { postWithCsrfRetry, refreshCsrfToken } from '@/utils/csrfRequest';
 
 const props = defineProps({
     testType: { type: String, required: true }, // msdt | papi
@@ -14,6 +15,7 @@ const props = defineProps({
     remainingSeconds: { type: Number, default: 1800 },
     submitUrl: { type: String, required: true },
     autoSaveUrl: { type: String, required: true },
+    refreshCsrfUrl: { type: String, default: '/seeker/session/refresh-csrf' },
 });
 
 const storageKey = `${props.testType}_vue_answers_${props.testId}`;
@@ -25,6 +27,7 @@ const validationMessage = ref('');
 
 let timerId = null;
 let autoSaveTimer = null;
+let keepAliveId = null;
 
 function hydrateAnswers() {
     let source = {};
@@ -89,18 +92,12 @@ function persistDraft() {
     saveStatus.value = 'saving';
     if (autoSaveTimer) clearTimeout(autoSaveTimer);
     autoSaveTimer = setTimeout(async () => {
-        const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
         try {
-            await fetch(props.autoSaveUrl, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    Accept: 'application/json',
-                    'X-CSRF-TOKEN': csrf,
-                    'X-Requested-With': 'XMLHttpRequest',
-                },
-                body: JSON.stringify({ answers: payload }),
-            });
+            await postWithCsrfRetry(
+                props.autoSaveUrl,
+                { answers: payload },
+                { refreshUrl: props.refreshCsrfUrl }
+            );
             saveStatus.value = 'saved';
         } catch {
             saveStatus.value = '';
@@ -131,6 +128,7 @@ function submitTest(force = false) {
     isSubmitting.value = true;
     if (timerId) clearInterval(timerId);
     if (autoSaveTimer) clearTimeout(autoSaveTimer);
+    if (keepAliveId) clearInterval(keepAliveId);
 
     const payload = buildPayload();
     router.post(
@@ -164,11 +162,15 @@ onMounted(() => {
             submitTest(true);
         }
     }, 1000);
+    keepAliveId = setInterval(() => {
+        refreshCsrfToken(props.refreshCsrfUrl).catch(() => {});
+    }, 180000);
 });
 
 onBeforeUnmount(() => {
     if (timerId) clearInterval(timerId);
     if (autoSaveTimer) clearTimeout(autoSaveTimer);
+    if (keepAliveId) clearInterval(keepAliveId);
 });
 </script>
 

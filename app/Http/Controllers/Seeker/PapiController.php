@@ -127,6 +127,7 @@ class PapiController extends Controller
             'remainingSeconds' => max(0, (int) $remainingSeconds),
             'submitUrl' => route('seeker.papi.submit', $testResult->id),
             'autoSaveUrl' => route('seeker.papi.autosave', $testResult->id),
+            'refreshCsrfUrl' => route('seeker.session.refresh-csrf'),
         ]);
     }
 

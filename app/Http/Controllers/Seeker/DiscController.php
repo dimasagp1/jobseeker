@@ -127,6 +127,7 @@ class DiscController extends Controller
             'remainingSeconds' => max(0, (int) $remainingSeconds),
             'submitUrl' => route('seeker.disc.submit', $testResult->id),
             'autoSaveUrl' => route('seeker.disc.autosave', $testResult->id),
+            'refreshCsrfUrl' => route('seeker.session.refresh-csrf'),
         ]);
     }
 

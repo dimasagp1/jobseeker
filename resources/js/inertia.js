@@ -1,8 +1,19 @@
 import './bootstrap';
 import { createApp, h } from 'vue';
-import { createInertiaApp } from '@inertiajs/vue3';
+import { createInertiaApp, router } from '@inertiajs/vue3';
+import { syncCsrfMeta } from '@/utils/csrfRequest';
 
 const appName = document.getElementsByTagName('title')[0]?.innerText || 'HerbaTech Job Portal';
+
+router.on('navigate', (event) => {
+    const token = event?.detail?.page?.props?.csrfToken;
+    if (token) syncCsrfMeta(token);
+});
+
+router.on('success', (event) => {
+    const token = event?.detail?.page?.props?.csrfToken;
+    if (token) syncCsrfMeta(token);
+});
 
 createInertiaApp({
     title: (title) => (title ? `${title} - ${appName}` : appName),
@@ -15,6 +26,9 @@ createInertiaApp({
         return page;
     },
     setup({ el, App, props, plugin }) {
+        const initialToken = props?.initialPage?.props?.csrfToken;
+        if (initialToken) syncCsrfMeta(initialToken);
+
         return createApp({ render: () => h(App, props) })
             .use(plugin)
             .mount(el);

@@ -118,4 +118,86 @@ class PsychologicalTestPracticePrepTest extends TestCase
                 );
         }
     }
+
+    public function test_csrf_refresh_and_kraepelin_autosave_preserve_draft_and_enforce_ownership(): void
+    {
+        // Guest mendapat 401 JSON pada endpoint refresh-csrf
+        $this->getJson(route('seeker.session.refresh-csrf'))
+            ->assertUnauthorized();
+
+        $seeker = User::factory()->create([
+            'role' => 'seeker',
+            'is_active' => true,
+            'is_internal_employee' => true,
+            'email_verified_at' => now(),
+        ]);
+
+        $otherSeeker = User::factory()->create([
+            'role' => 'seeker',
+            'is_active' => true,
+            'is_internal_employee' => true,
+            'email_verified_at' => now(),
+        ]);
+
+        $session = JobApplication::create([
+            'user_id' => $seeker->id,
+            'application_type' => JobApplication::TYPE_INTERNAL_ASSESSMENT,
+            'assessment_title' => 'Pengujian Autosave Kraepelin',
+            'required_tests' => ['kraepelin'],
+            'status' => JobApplication::STATUS_TEST_INVITED,
+            'test_access_enabled' => true,
+        ]);
+
+        // Authenticated seeker bisa menyegarkan token CSRF
+        $this->actingAs($seeker)
+            ->getJson(route('seeker.session.refresh-csrf'))
+            ->assertOk()
+            ->assertJsonStructure(['status', 'csrf_token'])
+            ->assertJsonPath('status', 'ok');
+
+        // Mulai Kraepelin → properti autoSaveUrl & refreshCsrfUrl tersedia
+        $this->actingAs($seeker)
+            ->get(route('seeker.kraepelin.start', $session))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Seeker/Tests/KraepelinTest')
+                ->has('autoSaveUrl')
+                ->has('refreshCsrfUrl')
+                ->where('savedAnswers', [])
+            );
+
+        $test = KraepelinTest::where('job_application_id', $session->id)->firstOrFail();
+
+        // Seeker lain ditolak (403)
+        $this->actingAs($otherSeeker)
+            ->postJson(route('seeker.kraepelin.autosave', $test->id), [
+                'answers' => ['0-0' => '5'],
+            ])
+            ->assertForbidden();
+
+        // Seeker pemilik berhasil autosave tanpa menandai tes selesai
+        $draft = ['0-0' => '2', '0-1' => '6', '1-0' => '4'];
+        $this->actingAs($seeker)
+            ->postJson(route('seeker.kraepelin.autosave', $test->id), [
+                'answers' => $draft,
+            ])
+            ->assertOk()
+            ->assertJsonPath('status', 'success')
+            ->assertJsonPath('saved_count', 3)
+            ->assertJsonStructure(['status', 'saved_count', 'csrf_token']);
+
+        $test->refresh();
+        $this->assertNull($test->completed_at);
+        $this->assertSame(3, $test->total_answered);
+        $this->assertSame($draft, $test->answers);
+
+        // Reload halaman start mengembalikan savedAnswers dari database
+        $this->actingAs($seeker)
+            ->get(route('seeker.kraepelin.start', $session))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Seeker/Tests/KraepelinTest')
+                ->where('savedAnswers', $draft)
+            );
+    }
 }

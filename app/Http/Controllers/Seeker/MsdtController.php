@@ -127,6 +127,7 @@ class MsdtController extends Controller
             'remainingSeconds' => max(0, (int) $remainingSeconds),
             'submitUrl' => route('seeker.msdt.submit', $testResult->id),
             'autoSaveUrl' => route('seeker.msdt.autosave', $testResult->id),
+            'refreshCsrfUrl' => route('seeker.session.refresh-csrf'),
         ]);
     }
 
