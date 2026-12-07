@@ -30,6 +30,17 @@ class MsdtController extends Controller
 
         $application->loadMissing('job');
 
+        $inProgressTest = $application->psychologicalResults()
+            ->where('test_type', 'msdt')
+            ->where('status', '!=', 'completed')
+            ->first();
+
+        $remainingSeconds = null;
+        if ($inProgressTest && $inProgressTest->started_at) {
+            $endTime = Carbon::parse($inProgressTest->started_at)->addMinutes(30);
+            $remainingSeconds = max(0, (int) Carbon::now()->diffInSeconds($endTime, false));
+        }
+
         return Inertia::render('Seeker/Tests/Instructions', [
             'testType' => 'msdt',
             'moduleLabel' => 'Modul 3 · MSDT',
@@ -49,6 +60,8 @@ class MsdtController extends Controller
                 'job_title' => $application->display_title,
                 'is_internal_assessment' => $application->isInternalAssessment(),
             ],
+            'isInProgress' => (bool) $inProgressTest,
+            'remainingSeconds' => $remainingSeconds,
             'startUrl' => route('seeker.msdt.start', $application->id),
             'backUrl' => $application->getTestHubUrl(),
         ]);

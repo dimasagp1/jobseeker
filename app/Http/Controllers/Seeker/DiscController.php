@@ -30,6 +30,17 @@ class DiscController extends Controller
 
         $application->loadMissing('job');
 
+        $inProgressTest = $application->psychologicalResults()
+            ->where('test_type', 'disc')
+            ->where('status', '!=', 'completed')
+            ->first();
+
+        $remainingSeconds = null;
+        if ($inProgressTest && $inProgressTest->started_at) {
+            $endTime = Carbon::parse($inProgressTest->started_at)->addMinutes(15);
+            $remainingSeconds = max(0, (int) Carbon::now()->diffInSeconds($endTime, false));
+        }
+
         return Inertia::render('Seeker/Tests/Instructions', [
             'testType' => 'disc',
             'moduleLabel' => 'Modul 2 · D.I.S.C.',
@@ -50,6 +61,8 @@ class DiscController extends Controller
                 'job_title' => $application->display_title,
                 'is_internal_assessment' => $application->isInternalAssessment(),
             ],
+            'isInProgress' => (bool) $inProgressTest,
+            'remainingSeconds' => $remainingSeconds,
             'startUrl' => route('seeker.disc.start', $application->id),
             'backUrl' => $application->getTestHubUrl(),
         ]);

@@ -32,12 +32,17 @@ class KraepelinController extends Controller
                 ->with('error', $application->getTestAccessBlockedReason('kraepelin') ?? 'Akses tes ditolak atau sudah selesai.');
         }
 
+        $inProgressTest = KraepelinTest::where('job_application_id', $application->id)
+            ->whereNull('completed_at')
+            ->first();
+
         return Inertia::render('Seeker/Tests/KraepelinInstructions', [
             'application' => [
                 'id' => $application->id,
                 'job_title' => $application->display_title,
                 'is_internal_assessment' => $application->isInternalAssessment(),
             ],
+            'isInProgress' => (bool) $inProgressTest,
             'startUrl' => route('seeker.kraepelin.start', $application->id),
             'backUrl' => $application->getTestHubUrl(),
         ]);

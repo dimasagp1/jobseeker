@@ -30,6 +30,17 @@ class PapiController extends Controller
 
         $application->loadMissing('job');
 
+        $inProgressTest = $application->psychologicalResults()
+            ->where('test_type', 'papi')
+            ->where('status', '!=', 'completed')
+            ->first();
+
+        $remainingSeconds = null;
+        if ($inProgressTest && $inProgressTest->started_at) {
+            $endTime = Carbon::parse($inProgressTest->started_at)->addMinutes(30);
+            $remainingSeconds = max(0, (int) Carbon::now()->diffInSeconds($endTime, false));
+        }
+
         return Inertia::render('Seeker/Tests/Instructions', [
             'testType' => 'papi',
             'moduleLabel' => 'Modul 4 · PAPI Kostick',
@@ -49,6 +60,8 @@ class PapiController extends Controller
                 'job_title' => $application->display_title,
                 'is_internal_assessment' => $application->isInternalAssessment(),
             ],
+            'isInProgress' => (bool) $inProgressTest,
+            'remainingSeconds' => $remainingSeconds,
             'startUrl' => route('seeker.papi.start', $application->id),
             'backUrl' => $application->getTestHubUrl(),
         ]);
