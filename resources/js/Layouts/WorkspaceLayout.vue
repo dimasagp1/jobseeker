@@ -8,6 +8,7 @@ import {
     ClipboardCheck,
     Users,
     Building2,
+    Mail,
     Tags,
     MapPin,
     BookUser,
@@ -59,6 +60,7 @@ const menuGroups = computed(() => [
                 ? [
                       { href: '/admin/users', label: 'Pengguna', icon: Users, match: '/admin/users' },
                       { href: '/admin/settings', label: 'Identitas & Tema', icon: Building2, match: '/admin/settings' },
+                      { href: '/admin/email-settings', label: 'Pengaturan Email', icon: Mail, match: '/admin/email-settings' },
                       { href: '/admin/categories', label: 'Kategori Pekerjaan', icon: Tags, match: '/admin/categories' },
                   ]
                 : []),

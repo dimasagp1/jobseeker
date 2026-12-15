@@ -1,6 +1,6 @@
 <script setup>
-import { Head, useForm } from '@inertiajs/vue3';
-import { Check } from 'lucide-vue-next';
+import { Head, Link, useForm } from '@inertiajs/vue3';
+import { Building2, Check, Mail } from 'lucide-vue-next';
 import WorkspaceLayout from '@/Layouts/WorkspaceLayout.vue';
 import { PALETTES } from '@/composables/useTheme';
 
@@ -47,7 +47,26 @@ function submit() {
 <template>
     <Head title="Identitas & Tema Global" />
     <WorkspaceLayout title="Identitas, Branding & Tema Global">
-        <form @submit.prevent="submit" class="mx-auto max-w-4xl space-y-6 text-xs">
+        <div class="mx-auto max-w-4xl space-y-6 text-xs">
+            <!-- Settings Navigation Tabs -->
+            <div class="flex flex-wrap items-center gap-2 border-b border-zinc-200 pb-3 dark:border-zinc-800">
+                <Link
+                    href="/admin/settings"
+                    class="inline-flex items-center gap-1.5 rounded-md bg-brand px-3 py-1.5 text-xs font-semibold text-white"
+                >
+                    <Building2 class="h-3.5 w-3.5" />
+                    <span>Identitas & Tema</span>
+                </Link>
+                <Link
+                    href="/admin/email-settings"
+                    class="inline-flex items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-600 transition hover:bg-zinc-50 hover:text-zinc-900 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-300 dark:hover:bg-zinc-900"
+                >
+                    <Mail class="h-3.5 w-3.5" />
+                    <span>Pengaturan Email & Template</span>
+                </Link>
+            </div>
+
+            <form @submit.prevent="submit" class="space-y-6">
             <!-- Global Theme & Color Palette -->
             <section class="rounded-lg border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950">
                 <h2 class="text-sm font-semibold text-zinc-950 dark:text-white">Tema & Palet Warna Global (Default Portal)</h2>
@@ -168,6 +187,7 @@ function submit() {
                     {{ form.processing ? 'Menyimpan...' : 'Simpan Semua Pengaturan' }}
                 </button>
             </div>
-        </form>
+            </form>
+        </div>
     </WorkspaceLayout>
 </template>

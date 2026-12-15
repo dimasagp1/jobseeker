@@ -44,12 +44,30 @@ class Company extends Model
         'pdf_header_subtitle',
         'theme_palette',
         'default_theme_mode',
+        'mail_enabled',
+        'mail_mailer',
+        'mail_host',
+        'mail_port',
+        'mail_encryption',
+        'mail_username',
+        'mail_password',
+        'mail_from_address',
+        'mail_from_name',
+        'mail_reply_to_address',
+        'mail_templates',
         'is_verified',
         'is_active',
     ];
 
+    protected $hidden = [
+        'mail_password',
+    ];
+
     protected $casts = [
         'founded_date' => 'date',
+        'mail_enabled' => 'boolean',
+        'mail_port' => 'integer',
+        'mail_templates' => 'array',
         'is_verified' => 'boolean',
         'is_active' => 'boolean',
     ];
