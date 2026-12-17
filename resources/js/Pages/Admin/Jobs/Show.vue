@@ -2,10 +2,13 @@
 import { Head, Link } from '@inertiajs/vue3';
 import { ArrowLeft, Pencil } from 'lucide-vue-next';
 import WorkspaceLayout from '@/Layouts/WorkspaceLayout.vue';
+import { useListReturnUrl } from '@/composables/useListFilterMemory';
 
 defineProps({
     job: { type: Object, required: true },
 });
+
+const backUrl = useListReturnUrl('/admin/jobs');
 </script>
 
 <template>
@@ -13,7 +16,7 @@ defineProps({
     <WorkspaceLayout title="Detail Lowongan">
         <div class="mx-auto max-w-4xl space-y-5 text-xs">
             <div class="flex items-center justify-between">
-                <Link href="/admin/jobs" class="inline-flex items-center gap-1.5 font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200">
+                <Link :href="backUrl" class="inline-flex items-center gap-1.5 font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200">
                     <ArrowLeft class="h-3.5 w-3.5" /> Kembali
                 </Link>
                 <Link :href="`/admin/jobs/${job.id}/edit`" class="inline-flex h-8 items-center gap-1.5 rounded-md bg-brand px-3 font-medium text-white hover:bg-brand-hover">

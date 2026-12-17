@@ -4,6 +4,7 @@ import { Head, Link, usePage } from '@inertiajs/vue3';
 import { ArrowLeft, Share2, Check } from 'lucide-vue-next';
 import PublicLayout from '@/Layouts/PublicLayout.vue';
 import { useClipboard } from '@/composables/useClipboard';
+import { useListReturnUrl } from '@/composables/useListFilterMemory';
 
 defineOptions({ layout: PublicLayout });
 
@@ -14,6 +15,7 @@ const props = defineProps({
 const page = usePage();
 const user = computed(() => page.props.auth?.user || null);
 const shareUrl = computed(() => props.job.share_url || (typeof window !== 'undefined' ? window.location.href : ''));
+const backUrl = useListReturnUrl('/jobs');
 const { copied, copyFailed, copy } = useClipboard();
 
 function copyShareLink() {
@@ -25,7 +27,7 @@ function copyShareLink() {
     <Head :title="job.title" />
     <div class="mx-auto max-w-5xl px-4 py-8 sm:px-6">
             <Link
-                href="/jobs"
+                :href="backUrl"
                 class="mb-6 inline-flex items-center gap-1.5 text-xs font-medium text-zinc-500 transition hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
             >
                 <ArrowLeft class="h-3.5 w-3.5" />

@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\ApplicationQuestionnaireFormatter;
 use App\Services\CandidateProfileFormatter;
 use App\Services\PsychologicalReportFormatter;
+use App\Support\ListReturnRedirect;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -92,7 +93,7 @@ class ApplicationController extends Controller
         return Inertia::render('Admin/Applications/Index', [
             'applications' => $applications,
             'jobs' => $jobs,
-            'filters' => $request->only(['job_id', 'status', 'search']),
+            'filters' => $request->only(['job_id', 'status', 'search', 'view']),
         ]);
     }
 
@@ -238,7 +239,7 @@ class ApplicationController extends Controller
         return back()->with('success', 'Status dan catatan lamaran berhasil diperbarui.');
     }
 
-    public function destroy(JobApplication $application)
+    public function destroy(Request $request, JobApplication $application)
     {
         $isInternal = $application->isInternalAssessment();
 
@@ -259,10 +260,12 @@ class ApplicationController extends Controller
         $application->delete();
 
         if ($isInternal) {
-            return redirect()->route('admin.assessments.index')->with('success', 'Sesi psikotes karyawan berhasil dihapus.');
+            return ListReturnRedirect::to($request, 'admin.assessments.index', '/admin/assessments')
+                ->with('success', 'Sesi psikotes karyawan berhasil dihapus.');
         }
 
-        return redirect()->route('admin.applications.index')->with('success', 'Data lamaran berhasil dihapus.');
+        return ListReturnRedirect::to($request, 'admin.applications.index', '/admin/applications')
+            ->with('success', 'Data lamaran berhasil dihapus.');
     }
 
     public function updateStatus(Request $request, JobApplication $application)

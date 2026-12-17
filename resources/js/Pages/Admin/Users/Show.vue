@@ -4,17 +4,20 @@ import { ArrowLeft, ArrowUpRight, ExternalLink, FileText } from 'lucide-vue-next
 import WorkspaceLayout from '@/Layouts/WorkspaceLayout.vue';
 import UserAvatar from '@/Components/UserAvatar.vue';
 import CandidateProfileDetails from '@/Components/CandidateProfileDetails.vue';
+import { useListReturnUrl } from '@/composables/useListFilterMemory';
 
 defineProps({
     candidate: { type: Object, required: true },
 });
+
+const backUrl = useListReturnUrl('/admin/users');
 </script>
 
 <template>
     <Head :title="`Profil ${candidate.name}`" />
     <WorkspaceLayout title="Detail Profil Pelamar">
         <div class="mx-auto max-w-4xl space-y-6 text-xs">
-            <Link href="/admin/users" class="inline-flex items-center gap-1.5 font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200">
+            <Link :href="backUrl" class="inline-flex items-center gap-1.5 font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200">
                 <ArrowLeft class="h-3.5 w-3.5" /> Kembali ke Manajemen Pengguna
             </Link>
 

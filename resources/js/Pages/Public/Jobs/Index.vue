@@ -1,5 +1,5 @@
 <script setup>
-import { reactive } from 'vue';
+import { reactive, watch } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import { Search, MapPin, ArrowUpRight, RotateCcw } from 'lucide-vue-next';
 import PublicLayout from '@/Layouts/PublicLayout.vue';
@@ -14,12 +14,24 @@ const props = defineProps({
 });
 
 const form = reactive({
-    keyword: props.filters.keyword || '',
-    category: props.filters.category || '',
-    location: props.filters.location || '',
-    work_setting: props.filters.work_setting || '',
-    job_type: props.filters.job_type || '',
+    keyword: String(props.filters.keyword ?? ''),
+    category: props.filters.category ? String(props.filters.category) : '',
+    location: props.filters.location ? String(props.filters.location) : '',
+    work_setting: String(props.filters.work_setting ?? ''),
+    job_type: String(props.filters.job_type ?? ''),
 });
+
+watch(
+    () => props.filters,
+    (f) => {
+        form.keyword = String(f?.keyword ?? '');
+        form.category = f?.category ? String(f.category) : '';
+        form.location = f?.location ? String(f.location) : '';
+        form.work_setting = String(f?.work_setting ?? '');
+        form.job_type = String(f?.job_type ?? '');
+    },
+    { deep: true }
+);
 
 function applyFilters() {
     const params = {};
@@ -92,7 +104,7 @@ function resetFilters() {
                                 class="h-9 w-full rounded-md border-zinc-300 bg-white text-xs focus:border-brand focus:ring-1 focus:ring-brand dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
                             >
                                 <option value="">Semua Kategori</option>
-                                <option v-for="cat in categories" :key="cat.id" :value="cat.id">{{ cat.name }}</option>
+                                <option v-for="cat in categories" :key="cat.id" :value="String(cat.id)">{{ cat.name }}</option>
                             </select>
                         </div>
 
@@ -104,7 +116,7 @@ function resetFilters() {
                                 class="h-9 w-full rounded-md border-zinc-300 bg-white text-xs focus:border-brand focus:ring-1 focus:ring-brand dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
                             >
                                 <option value="">Semua Lokasi</option>
-                                <option v-for="loc in locations" :key="loc.id" :value="loc.id">{{ loc.name }}</option>
+                                <option v-for="loc in locations" :key="loc.id" :value="String(loc.id)">{{ loc.name }}</option>
                             </select>
                         </div>
 

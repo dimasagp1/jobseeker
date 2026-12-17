@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\CandidateProfileFormatter;
+use App\Support\ListReturnRedirect;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
@@ -83,7 +84,7 @@ class UserController extends Controller
             'email_verified_at' => now(),
         ]);
 
-        return redirect()->route('admin.users.index')
+        return ListReturnRedirect::to($request, 'admin.users.index', '/admin/users')
             ->with('success', 'Pengguna baru berhasil ditambahkan.');
     }
 
@@ -147,11 +148,11 @@ class UserController extends Controller
 
         $user->update($data);
 
-        return redirect()->route('admin.users.index')
+        return ListReturnRedirect::to($request, 'admin.users.index', '/admin/users')
             ->with('success', 'Data pengguna berhasil diperbarui.');
     }
 
-    public function destroy(User $user)
+    public function destroy(Request $request, User $user)
     {
         if ($user->id === auth()->id()) {
             return back()->with('error', 'Anda tidak dapat menghapus akun sendiri.');
@@ -169,7 +170,7 @@ class UserController extends Controller
 
         $user->delete();
 
-        return redirect()->route('admin.users.index')
+        return ListReturnRedirect::to($request, 'admin.users.index', '/admin/users')
             ->with('success', 'Pengguna berhasil dihapus.');
     }
 

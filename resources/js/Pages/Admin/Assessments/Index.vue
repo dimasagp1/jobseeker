@@ -39,8 +39,17 @@ const MODULE_OPTIONS = [
     { key: 'papi', label: 'PAPI Kostick', short: 'PAPI' },
 ];
 
-const search = ref(props.filters.search || '');
-const stateFilter = ref(props.filters.state || '');
+const search = ref(String(props.filters.search ?? ''));
+const stateFilter = ref(String(props.filters.state ?? ''));
+
+watch(
+    () => props.filters,
+    (f) => {
+        search.value = String(f?.search ?? '');
+        stateFilter.value = String(f?.state ?? '');
+    },
+    { deep: true }
+);
 
 // Credential banner state (from flash when new employee account is created)
 const credentialBox = ref(props.createdCredentials);

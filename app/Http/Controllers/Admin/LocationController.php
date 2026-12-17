@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\JobLocation;
+use App\Support\ListReturnRedirect;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
@@ -55,7 +56,8 @@ class LocationController extends Controller
 
         JobLocation::create($validated);
 
-        return redirect()->route('admin.locations.index')->with('success', 'Lokasi penempatan berhasil ditambahkan.');
+        return ListReturnRedirect::to($request, 'admin.locations.index', '/admin/locations')
+            ->with('success', 'Lokasi penempatan berhasil ditambahkan.');
     }
 
     public function edit(JobLocation $location)
@@ -77,10 +79,11 @@ class LocationController extends Controller
 
         $location->update($validated);
 
-        return redirect()->route('admin.locations.index')->with('success', 'Lokasi penempatan berhasil diperbarui.');
+        return ListReturnRedirect::to($request, 'admin.locations.index', '/admin/locations')
+            ->with('success', 'Lokasi penempatan berhasil diperbarui.');
     }
 
-    public function destroy(JobLocation $location)
+    public function destroy(Request $request, JobLocation $location)
     {
         if ($location->jobs()->count() > 0) {
             return back()->with('error', 'Lokasi tidak dapat dihapus karena masih digunakan pada lowongan.');
@@ -88,6 +91,7 @@ class LocationController extends Controller
 
         $location->delete();
 
-        return redirect()->route('admin.locations.index')->with('success', 'Lokasi penempatan berhasil dihapus.');
+        return ListReturnRedirect::to($request, 'admin.locations.index', '/admin/locations')
+            ->with('success', 'Lokasi penempatan berhasil dihapus.');
     }
 }

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\ReferenceType;
+use App\Support\ListReturnRedirect;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
 use Inertia\Inertia;
@@ -58,7 +59,7 @@ class ReferenceTypeController extends Controller
 
         ReferenceType::create($validated);
 
-        return redirect()->route('admin.reference-types.index')
+        return ListReturnRedirect::to($request, 'admin.reference-types.index', '/admin/reference-types')
             ->with('success', 'Jenis referensi berhasil ditambahkan.');
     }
 
@@ -79,11 +80,11 @@ class ReferenceTypeController extends Controller
 
         $referenceType->update($validated);
 
-        return redirect()->route('admin.reference-types.index')
+        return ListReturnRedirect::to($request, 'admin.reference-types.index', '/admin/reference-types')
             ->with('success', 'Jenis referensi berhasil diperbarui.');
     }
 
-    public function destroy(ReferenceType $referenceType)
+    public function destroy(Request $request, ReferenceType $referenceType)
     {
         if ($referenceType->references()->exists()) {
             return back()->with('error', 'Jenis referensi tidak dapat dihapus karena sudah digunakan pada data lamaran.');
@@ -91,7 +92,7 @@ class ReferenceTypeController extends Controller
 
         $referenceType->delete();
 
-        return redirect()->route('admin.reference-types.index')
+        return ListReturnRedirect::to($request, 'admin.reference-types.index', '/admin/reference-types')
             ->with('success', 'Jenis referensi berhasil dihapus.');
     }
 

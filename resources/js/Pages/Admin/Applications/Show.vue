@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import {
     ArrowLeft,
@@ -18,9 +18,15 @@ import PsychologicalReportView from '@/Components/PsychologicalReportView.vue';
 import ApplicationQuestionnaireView from '@/Components/ApplicationQuestionnaireView.vue';
 import CandidateProfileDetails from '@/Components/CandidateProfileDetails.vue';
 import UserAvatar from '@/Components/UserAvatar.vue';
+import { getListReturnUrl } from '@/composables/useListFilterMemory';
 
 const props = defineProps({
     application: { type: Object, required: true },
+});
+
+const backUrl = computed(() => {
+    const listPath = props.application.is_internal_assessment ? '/admin/assessments' : '/admin/applications';
+    return getListReturnUrl(listPath, props.application.back_url || listPath);
 });
 
 const getInitialSection = () => {
@@ -56,7 +62,7 @@ function toggleTestAccess() {
     <WorkspaceLayout :title="`Review Kandidat: ${application.candidate.name}`">
         <div class="mx-auto max-w-6xl space-y-5 text-xs">
             <div class="flex flex-wrap items-center justify-between gap-2 print:hidden">
-                <Link :href="application.back_url || '/admin/applications'" class="inline-flex items-center gap-1.5 font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200">
+                <Link :href="backUrl" class="inline-flex items-center gap-1.5 font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200">
                     <ArrowLeft class="h-3.5 w-3.5" /> {{ application.is_internal_assessment ? 'Kembali ke Psikotes Karyawan' : 'Kembali ke Data Lamaran' }}
                 </Link>
                 <div class="flex flex-wrap items-center gap-2">

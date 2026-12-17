@@ -7,6 +7,7 @@ use App\Models\Company;
 use App\Models\Job;
 use App\Models\JobCategory;
 use App\Models\JobLocation;
+use App\Support\ListReturnRedirect;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
@@ -126,7 +127,8 @@ class JobController extends Controller
             'required_tests' => $request->input('required_tests', []),
         ]);
 
-        return redirect()->route('admin.jobs.index')->with('success', 'Lowongan pekerjaan berhasil dibuat.');
+        return ListReturnRedirect::to($request, 'admin.jobs.index', '/admin/jobs')
+            ->with('success', 'Lowongan pekerjaan berhasil dibuat.');
     }
 
     public function show(Job $job): Response
@@ -252,13 +254,15 @@ class JobController extends Controller
 
         $job->update($data);
 
-        return redirect()->route('admin.jobs.index')->with('success', 'Data lowongan berhasil diperbarui.');
+        return ListReturnRedirect::to($request, 'admin.jobs.index', '/admin/jobs')
+            ->with('success', 'Data lowongan berhasil diperbarui.');
     }
 
-    public function destroy(Job $job)
+    public function destroy(Request $request, Job $job)
     {
         $job->delete();
-        return redirect()->route('admin.jobs.index')->with('success', 'Lowongan pekerjaan berhasil dihapus.');
+        return ListReturnRedirect::to($request, 'admin.jobs.index', '/admin/jobs')
+            ->with('success', 'Lowongan pekerjaan berhasil dihapus.');
     }
 
     public function approve(Job $job)

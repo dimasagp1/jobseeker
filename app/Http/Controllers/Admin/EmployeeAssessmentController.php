@@ -7,6 +7,7 @@ use App\Models\JobApplication;
 use App\Models\KraepelinTest;
 use App\Models\SeekerProfile;
 use App\Models\User;
+use App\Support\ListReturnRedirect;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -232,7 +233,7 @@ class EmployeeAssessmentController extends Controller
             ]);
         });
 
-        $redirect = redirect()->route('admin.assessments.index')
+        $redirect = ListReturnRedirect::to($request, 'admin.assessments.index', '/admin/assessments')
             ->with('success', $mode === 'new'
                 ? 'Akun karyawan berhasil dibuat dan akses psikotes telah dibuka.'
                 : 'Akses psikotes karyawan berhasil dibuka.');
@@ -333,7 +334,7 @@ class EmployeeAssessmentController extends Controller
         return back()->with('success', 'Modul psikotes yang dipilih berhasil direset dan dibuka kembali untuk tes ulang.');
     }
 
-    public function destroy(JobApplication $application)
+    public function destroy(Request $request, JobApplication $application)
     {
         abort_unless($application->isInternalAssessment(), 404);
 
@@ -346,7 +347,7 @@ class EmployeeAssessmentController extends Controller
 
         $application->delete();
 
-        return redirect()->route('admin.assessments.index')
+        return ListReturnRedirect::to($request, 'admin.assessments.index', '/admin/assessments')
             ->with('success', 'Sesi psikotes karyawan berhasil dihapus.');
     }
 }

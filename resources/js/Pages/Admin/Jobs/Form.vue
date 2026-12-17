@@ -2,6 +2,7 @@
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { ArrowLeft } from 'lucide-vue-next';
 import WorkspaceLayout from '@/Layouts/WorkspaceLayout.vue';
+import { useListReturnUrl } from '@/composables/useListFilterMemory';
 
 const props = defineProps({
     job: { type: Object, default: null },
@@ -11,6 +12,7 @@ const props = defineProps({
 });
 
 const isEdit = Boolean(props.job);
+const backUrl = useListReturnUrl('/admin/jobs');
 
 const form = useForm({
     company_id: props.job?.company_id || props.defaultCompanyId,
@@ -34,6 +36,7 @@ const form = useForm({
     description: props.job?.description || '',
     requirements: props.job?.requirements || '',
     required_tests: props.job?.required_tests || ['kraepelin', 'disc', 'msdt', 'papi'],
+    return_url: '',
 });
 
 const testOptions = [
@@ -52,6 +55,7 @@ function toggleTest(id) {
 }
 
 function submit() {
+    form.return_url = backUrl.value;
     if (isEdit) {
         form.put(`/admin/jobs/${props.job.id}`);
     } else {
@@ -64,7 +68,7 @@ function submit() {
     <Head :title="isEdit ? 'Edit Lowongan' : 'Buat Lowongan'" />
     <WorkspaceLayout :title="isEdit ? 'Edit Lowongan' : 'Buat Lowongan Baru'">
         <div class="mx-auto max-w-4xl space-y-5 text-xs">
-            <Link href="/admin/jobs" class="inline-flex items-center gap-1.5 font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200">
+            <Link :href="backUrl" class="inline-flex items-center gap-1.5 font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200">
                 <ArrowLeft class="h-3.5 w-3.5" /> Kembali ke Daftar Lowongan
             </Link>
 
@@ -208,7 +212,7 @@ function submit() {
                 </div>
 
                 <div class="flex justify-end gap-2 border-t border-zinc-200 pt-4 dark:border-zinc-800">
-                    <Link href="/admin/jobs" class="flex h-9 items-center rounded-md border border-zinc-200 px-4 font-medium dark:border-zinc-800">Batal</Link>
+                    <Link :href="backUrl" class="flex h-9 items-center rounded-md border border-zinc-200 px-4 font-medium dark:border-zinc-800">Batal</Link>
                     <button type="submit" :disabled="form.processing" class="h-9 rounded-md bg-brand px-5 font-semibold text-white hover:bg-brand-hover disabled:opacity-60">
                         {{ form.processing ? 'Menyimpan...' : isEdit ? 'Perbarui Lowongan' : 'Simpan Lowongan' }}
                     </button>

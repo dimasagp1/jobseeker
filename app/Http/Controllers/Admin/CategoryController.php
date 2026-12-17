@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\JobCategory;
+use App\Support\ListReturnRedirect;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
@@ -56,7 +57,8 @@ class CategoryController extends Controller
 
         JobCategory::create($validated);
 
-        return redirect()->route('admin.categories.index')->with('success', 'Kategori berhasil ditambahkan.');
+        return ListReturnRedirect::to($request, 'admin.categories.index', '/admin/categories')
+            ->with('success', 'Kategori berhasil ditambahkan.');
     }
 
     public function edit(JobCategory $category)
@@ -79,10 +81,11 @@ class CategoryController extends Controller
 
         $category->update($validated);
 
-        return redirect()->route('admin.categories.index')->with('success', 'Kategori berhasil diperbarui.');
+        return ListReturnRedirect::to($request, 'admin.categories.index', '/admin/categories')
+            ->with('success', 'Kategori berhasil diperbarui.');
     }
 
-    public function destroy(JobCategory $category)
+    public function destroy(Request $request, JobCategory $category)
     {
         if ($category->jobs()->count() > 0) {
             return back()->with('error', 'Kategori tidak dapat dihapus karena masih digunakan pada lowongan.');
@@ -90,6 +93,7 @@ class CategoryController extends Controller
 
         $category->delete();
 
-        return redirect()->route('admin.categories.index')->with('success', 'Kategori berhasil dihapus.');
+        return ListReturnRedirect::to($request, 'admin.categories.index', '/admin/categories')
+            ->with('success', 'Kategori berhasil dihapus.');
     }
 }

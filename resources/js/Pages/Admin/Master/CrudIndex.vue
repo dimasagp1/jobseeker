@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { Plus, Search, Pencil, Trash2 } from 'lucide-vue-next';
 import WorkspaceLayout from '@/Layouts/WorkspaceLayout.vue';
@@ -15,7 +15,15 @@ const props = defineProps({
     filters: { type: Object, default: () => ({}) },
 });
 
-const search = ref(props.filters.search || '');
+const search = ref(String(props.filters.search ?? ''));
+
+watch(
+    () => props.filters,
+    (f) => {
+        search.value = String(f?.search ?? '');
+    },
+    { deep: true }
+);
 const drawerOpen = ref(false);
 const editing = ref(null);
 

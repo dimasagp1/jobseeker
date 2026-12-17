@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import { Search, Eye, Trash2, ClipboardCheck, ClipboardList } from 'lucide-vue-next';
 import WorkspaceLayout from '@/Layouts/WorkspaceLayout.vue';
@@ -11,21 +11,40 @@ const props = defineProps({
     filters: { type: Object, default: () => ({}) },
 });
 
-const search = ref(props.filters.search || '');
-const jobId = ref(props.filters.job_id || '');
-const status = ref(props.filters.status || '');
-const viewMode = ref('table');
+const search = ref(String(props.filters.search ?? ''));
+const jobId = ref(props.filters.job_id ? String(props.filters.job_id) : '');
+const status = ref(String(props.filters.status ?? ''));
+const viewMode = ref(props.filters.view === 'kanban' ? 'kanban' : 'table');
 
-function applyFilter() {
+watch(
+    () => props.filters,
+    (f) => {
+        search.value = String(f?.search ?? '');
+        jobId.value = f?.job_id ? String(f.job_id) : '';
+        status.value = String(f?.status ?? '');
+        viewMode.value = f?.view === 'kanban' ? 'kanban' : 'table';
+    },
+    { deep: true }
+);
+
+function applyFilter(keepPage = false) {
     router.get(
         '/admin/applications',
         {
             search: search.value || undefined,
             job_id: jobId.value || undefined,
             status: status.value || undefined,
+            view: viewMode.value === 'kanban' ? 'kanban' : undefined,
+            page: keepPage && props.applications?.current_page > 1 ? props.applications.current_page : undefined,
         },
         { preserveState: true, replace: true }
     );
+}
+
+function setViewMode(mode) {
+    if (viewMode.value === mode) return;
+    viewMode.value = mode;
+    applyFilter(true);
 }
 
 function removeApp(app) {
@@ -54,7 +73,7 @@ const kanbanCols = [
                 <div class="flex rounded-md border border-zinc-200 bg-white p-0.5 text-xs dark:border-zinc-800 dark:bg-zinc-950">
                     <button
                         type="button"
-                        @click="viewMode = 'table'"
+                        @click="setViewMode('table')"
                         class="rounded px-2.5 py-1 font-medium"
                         :class="viewMode === 'table' ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950' : 'text-zinc-500'"
                     >
@@ -62,7 +81,7 @@ const kanbanCols = [
                     </button>
                     <button
                         type="button"
-                        @click="viewMode = 'kanban'"
+                        @click="setViewMode('kanban')"
                         class="rounded px-2.5 py-1 font-medium"
                         :class="viewMode === 'kanban' ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950' : 'text-zinc-500'"
                     >
@@ -72,16 +91,16 @@ const kanbanCols = [
             </div>
 
             <!-- Filters -->
-            <form @submit.prevent="applyFilter" class="grid grid-cols-1 gap-2 sm:grid-cols-4">
+            <form @submit.prevent="applyFilter()" class="grid grid-cols-1 gap-2 sm:grid-cols-4">
                 <div class="relative">
                     <Search class="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
                     <input v-model="search" type="text" placeholder="Cari kandidat atau posisi..." class="h-8 w-full rounded-md border-zinc-300 bg-white pl-8 text-xs dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100" />
                 </div>
-                <select v-model="jobId" @change="applyFilter" class="h-8 rounded-md border-zinc-300 bg-white text-xs dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100">
+                <select v-model="jobId" @change="applyFilter()" class="h-8 rounded-md border-zinc-300 bg-white text-xs dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100">
                     <option value="">Semua Lowongan</option>
-                    <option v-for="j in jobs" :key="j.id" :value="j.id">{{ j.title }}</option>
+                    <option v-for="j in jobs" :key="j.id" :value="String(j.id)">{{ j.title }}</option>
                 </select>
-                <select v-model="status" @change="applyFilter" class="h-8 rounded-md border-zinc-300 bg-white text-xs dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100">
+                <select v-model="status" @change="applyFilter()" class="h-8 rounded-md border-zinc-300 bg-white text-xs dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100">
                     <option value="">Semua Status</option>
                     <option value="pending">Pending</option>
                     <option value="reviewed">Ditinjau</option>

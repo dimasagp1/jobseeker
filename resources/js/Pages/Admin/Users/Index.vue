@@ -1,5 +1,5 @@
 <script setup>
-import { ref, reactive } from 'vue';
+import { ref, watch } from 'vue';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { Plus, Search, Pencil, Trash2, Eye } from 'lucide-vue-next';
 import WorkspaceLayout from '@/Layouts/WorkspaceLayout.vue';
@@ -12,8 +12,17 @@ const props = defineProps({
     counts: { type: Object, default: () => ({}) },
 });
 
-const search = ref(props.filters.search || '');
-const roleFilter = ref(props.filters.role || '');
+const search = ref(String(props.filters.search ?? ''));
+const roleFilter = ref(String(props.filters.role ?? ''));
+
+watch(
+    () => props.filters,
+    (f) => {
+        search.value = String(f?.search ?? '');
+        roleFilter.value = String(f?.role ?? '');
+    },
+    { deep: true }
+);
 
 function applyFilter() {
     router.get(

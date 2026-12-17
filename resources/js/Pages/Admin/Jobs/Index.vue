@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import { Plus, Search, Pencil, Trash2, Eye, Share2, Check, CheckCircle2, XCircle } from 'lucide-vue-next';
 import WorkspaceLayout from '@/Layouts/WorkspaceLayout.vue';
@@ -10,8 +10,17 @@ const props = defineProps({
     filters: { type: Object, default: () => ({}) },
 });
 
-const search = ref(props.filters.search || '');
-const status = ref(props.filters.status || '');
+const search = ref(String(props.filters.search ?? ''));
+const status = ref(String(props.filters.status ?? ''));
+
+watch(
+    () => props.filters,
+    (f) => {
+        search.value = String(f?.search ?? '');
+        status.value = String(f?.status ?? '');
+    },
+    { deep: true }
+);
 
 function applyFilter() {
     router.get('/admin/jobs', { search: search.value || undefined, status: status.value || undefined }, { preserveState: true, replace: true });

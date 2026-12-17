@@ -1,5 +1,5 @@
 <script setup>
-import { reactive } from 'vue';
+import { reactive, watch } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import { Search, MapPin, Bookmark, ArrowUpRight, RotateCcw } from 'lucide-vue-next';
 import SeekerLayout from '@/Layouts/SeekerLayout.vue';
@@ -12,11 +12,22 @@ const props = defineProps({
 });
 
 const form = reactive({
-    keyword: props.filters.keyword || '',
-    category: props.filters.category || '',
-    location: props.filters.location || '',
-    work_setting: props.filters.work_setting || '',
+    keyword: String(props.filters.keyword ?? ''),
+    category: props.filters.category ? String(props.filters.category) : '',
+    location: props.filters.location ? String(props.filters.location) : '',
+    work_setting: String(props.filters.work_setting ?? ''),
 });
+
+watch(
+    () => props.filters,
+    (f) => {
+        form.keyword = String(f?.keyword ?? '');
+        form.category = f?.category ? String(f.category) : '';
+        form.location = f?.location ? String(f.location) : '';
+        form.work_setting = String(f?.work_setting ?? '');
+    },
+    { deep: true }
+);
 
 function applyFilter() {
     const params = {};
@@ -71,11 +82,11 @@ function toggleSave(job) {
                         </div>
                         <select v-model="form.category" @change="applyFilter" class="h-9 w-full rounded-md border-zinc-300 bg-white text-xs dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100">
                             <option value="">Semua Kategori</option>
-                            <option v-for="c in categories" :key="c.id" :value="c.id">{{ c.name }}</option>
+                            <option v-for="c in categories" :key="c.id" :value="String(c.id)">{{ c.name }}</option>
                         </select>
                         <select v-model="form.location" @change="applyFilter" class="h-9 w-full rounded-md border-zinc-300 bg-white text-xs dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100">
                             <option value="">Semua Lokasi</option>
-                            <option v-for="l in locations" :key="l.id" :value="l.id">{{ l.name }}</option>
+                            <option v-for="l in locations" :key="l.id" :value="String(l.id)">{{ l.name }}</option>
                         </select>
                         <select v-model="form.work_setting" @change="applyFilter" class="h-9 w-full rounded-md border-zinc-300 bg-white text-xs dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100">
                             <option value="">Semua Sistem Kerja</option>
