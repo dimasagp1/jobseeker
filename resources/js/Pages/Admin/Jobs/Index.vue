@@ -134,7 +134,15 @@ const statusTone = (st) => {
                                 {{ job.location_name }}
                                 <span class="text-zinc-400">· {{ job.work_setting }}</span>
                             </td>
-                            <td class="px-4 py-3 tabular-nums font-medium">{{ job.applications_count }}</td>
+                            <td class="px-4 py-3 tabular-nums font-medium">
+                                <Link
+                                    :href="`/admin/jobs/${job.id}#pelamar`"
+                                    class="inline-flex items-center gap-1 rounded px-2 py-0.5 text-brand-fg hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                                    title="Lihat daftar pelamar"
+                                >
+                                    {{ job.applications_count }} pelamar
+                                </Link>
+                            </td>
                             <td class="px-4 py-3 tabular-nums text-zinc-500">{{ job.deadline_formatted }}</td>
                             <td class="px-4 py-3">
                                 <span class="rounded border px-2 py-0.5 text-[11px] font-medium uppercase" :class="statusTone(job.status)">

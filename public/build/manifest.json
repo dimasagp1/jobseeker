@@ -1,6 +1,6 @@
 {
   "resources/css/vue.css": {
-    "file": "assets/vue-D4qIbVOj.css",
+    "file": "assets/vue-BjVqKwfg.css",
     "src": "resources/css/vue.css",
     "isEntry": true,
     "name": "vue",
@@ -9,7 +9,7 @@
     ]
   },
   "resources/js/inertia.js": {
-    "file": "assets/inertia-lpfrvrE1.js",
+    "file": "assets/inertia-CFdovCms.js",
     "name": "inertia",
     "src": "resources/js/inertia.js",
     "isEntry": true

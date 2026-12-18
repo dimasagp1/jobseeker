@@ -5,10 +5,13 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Company;
 use App\Models\Job;
+use App\Models\JobApplication;
 use App\Models\JobCategory;
 use App\Models\JobLocation;
+use App\Services\ApplicationQuestionnaireFormatter;
 use App\Support\ListReturnRedirect;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -131,9 +134,74 @@ class JobController extends Controller
             ->with('success', 'Lowongan pekerjaan berhasil dibuat.');
     }
 
-    public function show(Job $job): Response
+    public function show(Request $request, Job $job): Response
     {
+        abort_unless($request->user()?->isAnyAdmin(), 403);
+
         $job->load(['company', 'category', 'location'])->loadCount('applications');
+
+        $relations = ['user'];
+        if (Schema::hasTable('kraepelin_tests')) {
+            $relations[] = 'kraepelinTest';
+        }
+        if (Schema::hasTable('psychological_test_results')) {
+            $relations[] = 'psychologicalResults';
+        }
+
+        $appQuery = $job->applications()->with($relations);
+        if (Schema::hasTable('job_application_references')) {
+            $appQuery->withCount('references');
+        }
+
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $appQuery->whereHas('user', fn ($uq) => $uq
+                ->where('name', 'like', "%{$search}%")
+                ->orWhere('email', 'like', "%{$search}%"));
+        }
+
+        if ($request->filled('status')) {
+            $appQuery->where('status', $request->status);
+        }
+
+        $applications = $appQuery->latest()
+            ->paginate(15)
+            ->withQueryString()
+            ->through(function (JobApplication $app) {
+                $psy = $app->relationLoaded('psychologicalResults') ? $app->psychologicalResults : collect();
+                $hasKraepelin = $app->relationLoaded('kraepelinTest') && $app->kraepelinTest && $app->kraepelinTest->completed_at;
+                $hasDisc = $psy->contains(fn ($r) => strtolower(trim($r->test_type)) === 'disc' && strtolower(trim($r->status)) === 'completed');
+                $hasMsdt = $psy->contains(fn ($r) => strtolower(trim($r->test_type)) === 'msdt' && strtolower(trim($r->status)) === 'completed');
+                $hasPapi = $psy->contains(fn ($r) => strtolower(trim($r->test_type)) === 'papi' && strtolower(trim($r->status)) === 'completed');
+
+                return [
+                    'id' => $app->id,
+                    'candidate_name' => $app->user?->name ?? 'Kandidat',
+                    'candidate_email' => $app->user?->email ?? '-',
+                    'candidate_avatar_url' => $app->user?->avatar ? asset('storage/' . $app->user->avatar) : null,
+                    'status' => $app->status,
+                    'status_label' => $app->status_label ?? ucfirst(str_replace('_', ' ', (string) $app->status)),
+                    'has_cv' => (bool) $app->cv_path,
+                    'cv_url' => $app->cv_path ? asset('storage/' . $app->cv_path) : null,
+                    'cv_is_pdf' => $app->cv_path ? str_ends_with(strtolower($app->cv_path), '.pdf') : false,
+                    'download_cv_url' => $app->cv_path ? route('admin.applications.download-cv', $app->id) : null,
+                    'has_cover_letter_file' => (bool) $app->cover_letter_path,
+                    'cover_letter_url' => $app->cover_letter_path ? asset('storage/' . $app->cover_letter_path) : null,
+                    'cover_letter_is_pdf' => $app->cover_letter_path ? str_ends_with(strtolower($app->cover_letter_path), '.pdf') : false,
+                    'download_cover_letter_url' => $app->cover_letter_path ? route('admin.applications.download-cover-letter', $app->id) : null,
+                    'cover_letter' => $app->cover_letter,
+                    'questionnaire' => ApplicationQuestionnaireFormatter::summarize($app->answers),
+                    'references_count' => (int) ($app->references_count ?? 0),
+                    'tests' => [
+                        'kra' => (bool) $hasKraepelin,
+                        'disc' => (bool) $hasDisc,
+                        'msdt' => (bool) $hasMsdt,
+                        'papi' => (bool) $hasPapi,
+                    ],
+                    'show_url' => route('admin.applications.show', $app->id),
+                    'created_formatted' => $app->created_at?->translatedFormat('d M Y, H:i'),
+                ];
+            });
 
         return Inertia::render('Admin/Jobs/Show', [
             'job' => [
@@ -157,6 +225,8 @@ class JobController extends Controller
                 'required_tests' => $job->required_tests ?? [],
                 'public_url' => route('public.jobs.show', $job->slug ?? $job->id),
             ],
+            'applications' => $applications,
+            'filters' => $request->only(['search', 'status']),
         ]);
     }
 
