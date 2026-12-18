@@ -136,7 +136,7 @@ class JobController extends Controller
 
     public function show(Request $request, Job $job): Response
     {
-        abort_unless($request->user()?->isAnyAdmin(), 403);
+        abort_unless($request->user()?->isStaff(), 403);
 
         $job->load(['company', 'category', 'location'])->loadCount('applications');
 
