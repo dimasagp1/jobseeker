@@ -28,7 +28,7 @@ class JobController extends Controller
         $user = Auth::user();
         $savedIds = $user->savedJobs()->pluck('jobs.id')->all();
 
-        $query = Job::with(['company', 'location', 'category'])->withCount('applications')->active();
+        $query = Job::with(['company', 'location', 'category'])->active();
 
         if ($request->filled('keyword')) {
             $kw = $request->keyword;
@@ -64,7 +64,6 @@ class JobController extends Controller
                 'salary_formatted' => $job->salary_formatted ?? 'Kompetitif',
                 'is_featured' => (bool) $job->is_featured,
                 'is_saved' => in_array($job->id, $savedIds, true),
-                'applications_count' => $job->applications_count ?? 0,
                 'deadline_formatted' => $job->deadline ? $job->deadline->translatedFormat('d M Y') : null,
                 'created_human' => $job->created_at?->diffForHumans(),
             ]);
@@ -85,7 +84,7 @@ class JobController extends Controller
             abort(404);
         }
 
-        $job->load(['company', 'location', 'category'])->loadCount('applications');
+        $job->load(['company', 'location', 'category']);
 
         $user = Auth::user();
         $profile = $user->seekerProfile;
@@ -126,7 +125,6 @@ class JobController extends Controller
                 'description' => $job->description,
                 'requirements' => $job->requirements,
                 'responsibilities' => $job->responsibilities,
-                'applications_count' => $job->applications_count ?? 0,
                 'share_url' => route('public.jobs.show', $job->slug ?? $job->id),
             ],
             'isProfileComplete' => $isProfileComplete,

@@ -11,11 +11,14 @@ use App\Services\ApplicationQuestionnaireFormatter;
 use App\Services\CandidateProfileFormatter;
 use App\Services\PsychologicalReportFormatter;
 use App\Support\ListReturnRedirect;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -170,7 +173,11 @@ class ApplicationController extends Controller
                 'test_access_enabled' => (bool) $application->test_access_enabled,
                 'is_access_open' => $application->isTestAccessOpen(),
                 'is_test_expired' => $application->isTestExpired(),
-                'test_expires_formatted' => $application->test_expires_at?->translatedFormat('d M Y, H:i'),
+                'test_expires_at' => $application->test_expires_at?->format('Y-m-d\TH:i'),
+                'test_expires_formatted' => $application->test_expires_at
+                    ? $application->test_expires_at->translatedFormat('d M Y, H:i') . ' WIB'
+                    : null,
+                'test_progress' => $application->getTestProgress(),
                 'cover_letter' => $application->cover_letter,
                 'has_cover_letter_file' => (bool) $application->cover_letter_path,
                 'cover_letter_url' => $application->cover_letter_path ? asset('storage/' . $application->cover_letter_path) : null,
@@ -215,17 +222,21 @@ class ApplicationController extends Controller
 
     public function update(Request $request, JobApplication $application)
     {
-        $request->validate([
-            'status' => 'required|in:' . $this->allowedStatuses,
+        [$validated, $shouldUpdateDeadline, $parsedDeadline] = $this->validateStatusRequest($request, $application, [
             'cover_letter' => 'nullable|string',
-            'notes' => 'nullable|string',
         ]);
 
-        $application->update([
-            'status' => $request->status,
+        $updateData = [
+            'status' => $validated['status'],
             'cover_letter' => $request->input('cover_letter', $application->cover_letter),
             'notes' => $request->notes,
-        ]);
+        ];
+
+        if ($shouldUpdateDeadline) {
+            $updateData['test_expires_at'] = $parsedDeadline;
+        }
+
+        $application->update($updateData);
 
         if (!$application->isInternalAssessment()) {
             try {
@@ -270,14 +281,14 @@ class ApplicationController extends Controller
 
     public function updateStatus(Request $request, JobApplication $application)
     {
-        $request->validate([
-            'status' => 'required|in:' . $this->allowedStatuses,
-            'notes' => 'nullable|string',
-        ]);
+        [$validated, $shouldUpdateDeadline, $parsedDeadline] = $this->validateStatusRequest($request, $application);
 
-        $updateData = ['status' => $request->status];
+        $updateData = ['status' => $validated['status']];
         if ($request->has('notes')) {
             $updateData['notes'] = $request->notes;
+        }
+        if ($shouldUpdateDeadline) {
+            $updateData['test_expires_at'] = $parsedDeadline;
         }
         $application->update($updateData);
 
@@ -291,6 +302,50 @@ class ApplicationController extends Controller
         }
 
         return back()->with('success', 'Status lamaran berhasil diperbarui.');
+    }
+
+    /**
+     * Validasi perubahan status seleksi beserta tenggat waktu pengerjaan psikotes.
+     *
+     * @return array{0: array<string, mixed>, 1: bool, 2: ?Carbon}
+     */
+    private function validateStatusRequest(Request $request, JobApplication $application, array $extraRules = []): array
+    {
+        $testStatuses = [JobApplication::STATUS_TEST_INVITED, JobApplication::STATUS_TEST_IN_PROGRESS];
+        $incomingStatus = (string) $request->input('status');
+        $requiresDeadline = !$application->isInternalAssessment() && in_array($incomingStatus, $testStatuses, true);
+
+        $rules = array_merge([
+            'status' => 'required|in:' . $this->allowedStatuses,
+            'notes' => 'nullable|string',
+            'test_expires_at' => [
+                Rule::requiredIf($requiresDeadline),
+                'nullable',
+                'date',
+            ],
+        ], $extraRules);
+
+        $validated = $request->validate($rules, [
+            'test_expires_at.required' => 'Tenggat waktu pengerjaan psikotes wajib diisi saat memilih status Undangan Tes atau Sedang Tes.',
+            'test_expires_at.date' => 'Format tenggat waktu pengerjaan psikotes tidak valid.',
+        ]);
+
+        $shouldUpdateDeadline = in_array($validated['status'], $testStatuses, true);
+        $parsedDeadline = !empty($validated['test_expires_at'])
+            ? Carbon::parse($validated['test_expires_at'], config('app.timezone', 'Asia/Jakarta'))
+            : null;
+
+        if ($shouldUpdateDeadline && $parsedDeadline !== null) {
+            $existingFormatted = $application->test_expires_at?->format('Y-m-d\TH:i');
+            $incomingFormatted = $parsedDeadline->format('Y-m-d\TH:i');
+            if ($incomingFormatted !== $existingFormatted && $parsedDeadline->lessThanOrEqualTo(now())) {
+                throw ValidationException::withMessages([
+                    'test_expires_at' => 'Tenggat waktu pengerjaan psikotes harus lebih dari waktu saat ini (WIB).',
+                ]);
+            }
+        }
+
+        return [$validated, $shouldUpdateDeadline, $parsedDeadline];
     }
 
     public function downloadCv(JobApplication $application)

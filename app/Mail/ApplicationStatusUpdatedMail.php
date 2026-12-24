@@ -45,8 +45,11 @@ class ApplicationStatusUpdatedMail extends Mailable
         $statusLabel = $statusTemplate['label'] ?? ucfirst(str_replace('_', ' ', $status));
         $registrationNumber = '#APP-' . str_pad((string) $this->application->id, 5, '0', STR_PAD_LEFT);
         $appliedAt = $this->application->created_at
-            ? $this->application->created_at->translatedFormat('d F Y, H:i') . ' WIB'
+            ? $this->application->created_at->copy()->timezone(config('app.timezone', 'Asia/Jakarta'))->translatedFormat('d F Y, H:i') . ' WIB'
             : '-';
+        $testExpiresAt = $this->application->test_expires_at
+            ? $this->application->test_expires_at->copy()->timezone(config('app.timezone', 'Asia/Jakarta'))->translatedFormat('d F Y, H:i') . ' WIB'
+            : null;
 
         $variables = [
             '{nama_pelamar}' => $this->application->user?->name ?? 'Pelamar',
@@ -54,6 +57,7 @@ class ApplicationStatusUpdatedMail extends Mailable
             '{nama_perusahaan}' => $companyName,
             '{no_registrasi}' => $registrationNumber,
             '{tanggal_lamar}' => $appliedAt,
+            '{tenggat_tes}' => $testExpiresAt ?? 'Tidak dibatasi waktu',
             '{status}' => $statusLabel,
         ];
 
@@ -67,6 +71,7 @@ class ApplicationStatusUpdatedMail extends Mailable
             'statusLabel' => $statusLabel,
             'registrationNumber' => $registrationNumber,
             'appliedAt' => $appliedAt,
+            'testExpiresAt' => $testExpiresAt,
         ];
     }
 
@@ -108,6 +113,7 @@ class ApplicationStatusUpdatedMail extends Mailable
                 'companyName' => $ctx['companyName'],
                 'registrationNumber' => $ctx['registrationNumber'],
                 'appliedAt' => $ctx['appliedAt'],
+                'testExpiresAt' => $ctx['testExpiresAt'],
                 'statusLabel' => $ctx['statusLabel'],
                 'renderedGreeting' => EmailSettingsService::renderText($templates['greeting'], $variables),
                 'renderedIntro' => EmailSettingsService::renderText($templates['intro'], $variables),

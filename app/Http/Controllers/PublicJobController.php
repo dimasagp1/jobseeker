@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\Job;
 use App\Models\JobCategory;
 use App\Models\JobLocation;
-use App\Models\User;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -17,7 +16,6 @@ class PublicJobController extends Controller
         Job::closeExpiredJobs();
 
         $jobs = Job::with(['company', 'location', 'category'])
-            ->withCount('applications')
             ->active()
             ->orderByDesc('is_featured')
             ->latest()
@@ -26,7 +24,6 @@ class PublicJobController extends Controller
 
         $stats = [
             'active_jobs' => Job::active()->count(),
-            'total_seekers' => User::where('role', 'seeker')->count(),
             'categories_count' => JobCategory::count(),
         ];
 
@@ -47,7 +44,6 @@ class PublicJobController extends Controller
         Job::closeExpiredJobs();
 
         $query = Job::with(['company', 'location', 'category'])
-            ->withCount('applications')
             ->active();
 
         if ($request->filled('keyword')) {
@@ -95,7 +91,6 @@ class PublicJobController extends Controller
         Job::closeExpiredJobs();
 
         $jobModel = Job::with(['company', 'category', 'location'])
-            ->withCount('applications')
             ->where('slug', $job)
             ->orWhere('id', $job)
             ->firstOrFail();
@@ -154,7 +149,6 @@ class PublicJobController extends Controller
             'work_setting_label' => $workSettingMap[$job->work_setting ?? ''] ?? ($job->is_remote ? 'Remote' : 'On-Site'),
             'salary_formatted' => $job->salary_formatted ?? 'Kompetitif',
             'is_featured' => (bool) $job->is_featured,
-            'applications_count' => $job->applications_count ?? 0,
             'excerpt' => str($job->description)->stripTags()->limit(115)->toString(),
             'deadline_formatted' => $job->deadline ? $job->deadline->translatedFormat('d M Y') : null,
             'created_human' => $job->created_at?->diffForHumans(),

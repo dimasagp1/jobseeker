@@ -146,7 +146,7 @@ function searchJobs() {
                     <div class="flex shrink-0 items-center justify-between gap-5 sm:justify-end">
                         <div class="text-left sm:text-right">
                             <p class="text-xs font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">{{ job.salary_formatted }}</p>
-                            <p class="text-[11px] text-zinc-500">{{ job.applications_count }} pelamar · {{ job.created_human }}</p>
+                            <p class="text-[11px] text-zinc-500">{{ job.created_human }}</p>
                         </div>
                         <ArrowUpRight class="h-4 w-4 text-zinc-400 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-brand-fg" />
                     </div>

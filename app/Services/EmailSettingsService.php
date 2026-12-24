@@ -41,6 +41,7 @@ class EmailSettingsService
             ['token' => '{nama_perusahaan}', 'description' => 'Nama perusahaan / portal'],
             ['token' => '{no_registrasi}', 'description' => 'Nomor registrasi lamaran (mis. #APP-00012)'],
             ['token' => '{tanggal_lamar}', 'description' => 'Tanggal & jam pengajuan lamaran'],
+            ['token' => '{tenggat_tes}', 'description' => 'Batas waktu pengerjaan psikotes (WIB)'],
             ['token' => '{status}', 'description' => 'Label status lamaran saat ini'],
         ];
     }
@@ -77,13 +78,13 @@ class EmailSettingsService
                     'label' => 'Undangan Tes Asesmen & Psikotes',
                     'subject' => 'Undangan Tes Seleksi (Psikotes) - {posisi}',
                     'title' => 'Undangan Tes Asesmen & Psikotes Online',
-                    'body' => 'Anda diundang mengikuti rangkaian psikotes online (Kraepelin, DISC, MSDT, dan PAPI Kostick). Siapkan komputer/laptop dengan koneksi internet stabil dan masuk ke akun portal Anda untuk memulai.',
+                    'body' => 'Anda diundang mengikuti rangkaian psikotes online (Kraepelin, DISC, MSDT, dan PAPI Kostick). Mohon selesaikan seluruh modul sebelum tenggat waktu: {tenggat_tes}. Siapkan komputer/laptop dengan koneksi internet stabil dan masuk ke akun portal Anda untuk memulai.',
                 ],
                 'test_in_progress' => [
                     'label' => 'Sedang Pelaksanaan Tes',
                     'subject' => 'Status Tes Seleksi: Sedang Dikerjakan - {posisi}',
                     'title' => 'Pelaksanaan Tes Asesmen Sedang Berlangsung',
-                    'body' => 'Sesi tes asesmen online Anda sedang berlangsung. Pastikan seluruh subtes diselesaikan sebelum batas waktu berakhir.',
+                    'body' => 'Sesi tes asesmen online Anda sedang berlangsung. Pastikan seluruh subtes diselesaikan sebelum batas waktu berakhir ({tenggat_tes}).',
                 ],
                 'test_completed' => [
                     'label' => 'Tes Asesmen Selesai',

@@ -120,6 +120,7 @@ function replacePreviewVars(text) {
         '{nama_perusahaan}': companyName,
         '{no_registrasi}': '#APP-00012',
         '{tanggal_lamar}': '15 Desember 2026, 09:30 WIB',
+        '{tenggat_tes}': '27 Desember 2026, 23:59 WIB',
         '{status}': currentLabel,
     };
     return Object.entries(map).reduce((acc, [key, val]) => acc.split(key).join(val), String(text || ''));
@@ -593,6 +594,7 @@ function submitTestEmail() {
                                             <div class="flex justify-between gap-2 py-0.5"><span class="text-zinc-500">No. Registrasi</span><span class="font-mono font-semibold">#APP-00012</span></div>
                                             <div class="flex justify-between gap-2 py-0.5"><span class="text-zinc-500">Posisi</span><span class="font-semibold">Staff Administrasi & Operasional</span></div>
                                             <div class="flex justify-between gap-2 py-0.5"><span class="text-zinc-500">Status</span><span class="font-semibold text-brand-fg">{{ previewData.statusLabel }}</span></div>
+                                            <div v-if="['test_invited', 'test_in_progress'].includes(activeStatus)" class="flex justify-between gap-2 py-0.5"><span class="text-zinc-500">Tenggat Tes</span><span class="font-semibold text-amber-700">27 Desember 2026, 23:59 WIB</span></div>
                                         </div>
                                         <div class="rounded border border-zinc-200 border-l-4 border-l-brand bg-white p-2.5">
                                             <p class="font-bold text-zinc-900">{{ previewData.stageTitle }}</p>

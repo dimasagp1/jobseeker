@@ -86,13 +86,9 @@ function copyShareLink() {
                             <dt class="text-zinc-500">Kuota</dt>
                             <dd class="font-medium tabular-nums text-zinc-900 dark:text-zinc-100">{{ job.vacancy || 1 }} posisi</dd>
                         </div>
-                        <div class="flex justify-between py-2.5">
+                        <div class="flex justify-between py-2.5 last:pb-0">
                             <dt class="text-zinc-500">Batas Lamaran</dt>
                             <dd class="font-medium text-zinc-900 dark:text-zinc-100">{{ job.deadline_formatted || '-' }}</dd>
-                        </div>
-                        <div class="flex justify-between py-2.5 last:pb-0">
-                            <dt class="text-zinc-500">Pelamar Masuk</dt>
-                            <dd class="font-medium tabular-nums text-zinc-900 dark:text-zinc-100">{{ job.applications_count }} orang</dd>
                         </div>
                     </dl>
 

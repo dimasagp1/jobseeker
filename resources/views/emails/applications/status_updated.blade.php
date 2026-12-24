@@ -90,6 +90,12 @@
                                     <td style="padding:11px 16px;font-size:12px;color:#71717a;border-bottom:1px solid #e4e4e7;">Tanggal Pengajuan</td>
                                     <td style="padding:11px 16px;font-size:12.5px;color:#18181b;border-bottom:1px solid #e4e4e7;">{{ $appliedAt }}</td>
                                 </tr>
+                                @if(!empty($testExpiresAt) && in_array($status, ['test_invited', 'test_in_progress'], true))
+                                    <tr>
+                                        <td style="padding:11px 16px;font-size:12px;color:#71717a;border-bottom:1px solid #e4e4e7;">Tenggat Pengerjaan Tes</td>
+                                        <td style="padding:11px 16px;font-size:12.5px;font-weight:700;color:#b45309;border-bottom:1px solid #e4e4e7;">{{ $testExpiresAt }}</td>
+                                    </tr>
+                                @endif
                                 <tr>
                                     <td style="padding:12px 16px;font-size:12px;color:#71717a;">Status Saat Ini</td>
                                     <td style="padding:12px 16px;">

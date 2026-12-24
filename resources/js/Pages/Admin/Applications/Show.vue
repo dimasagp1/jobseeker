@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import {
     ArrowLeft,
@@ -43,8 +43,21 @@ const section = ref(getInitialSection());
 
 const statusForm = useForm({
     status: props.application.status,
+    test_expires_at: props.application.test_expires_at || '',
     notes: props.application.notes || '',
 });
+
+watch(
+    () => [props.application.status, props.application.test_expires_at, props.application.notes],
+    ([newStatus, newExpiresAt, newNotes]) => {
+        statusForm.status = newStatus;
+        statusForm.test_expires_at = newExpiresAt || '';
+        statusForm.notes = newNotes || '';
+    }
+);
+
+const showTestDeadlineField = computed(() => ['test_invited', 'test_in_progress'].includes(statusForm.status));
+const isTestDeadlineRequired = computed(() => !props.application.is_internal_assessment && showTestDeadlineField.value);
 
 function updateStatus() {
     statusForm.post(`/admin/applications/${props.application.id}/status`, {
@@ -117,14 +130,41 @@ function toggleTestAccess() {
                             <span class="font-semibold text-zinc-800 dark:text-zinc-200">Akses Psikotes</span>
                             <span
                                 class="rounded border px-1.5 py-0.5 text-[10px] font-semibold"
-                                :class="application.test_access_enabled
-                                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-300'
-                                    : 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-900 dark:bg-rose-950/60 dark:text-rose-300'"
+                                :class="!application.test_access_enabled
+                                    ? 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-900 dark:bg-rose-950/60 dark:text-rose-300'
+                                    : application.is_test_expired && application.status !== 'test_completed'
+                                        ? 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950/60 dark:text-amber-300'
+                                        : 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-300'"
                             >
-                                {{ application.test_access_enabled ? 'Diizinkan' : 'Dikunci' }}
+                                {{
+                                    !application.test_access_enabled
+                                        ? 'Dikunci'
+                                        : application.is_test_expired && application.status !== 'test_completed'
+                                            ? 'Kedaluwarsa'
+                                            : 'Diizinkan'
+                                }}
                             </span>
                         </div>
-                        <p v-if="application.test_expires_formatted" class="flex items-center gap-1 text-[11px] text-zinc-500">
+                        <div v-if="application.test_progress?.has_tests" class="space-y-1">
+                            <div class="flex items-center justify-between text-[11px] text-zinc-600 dark:text-zinc-300">
+                                <span>Progres Pengerjaan</span>
+                                <span class="font-semibold tabular-nums">
+                                    {{ application.test_progress.completed }}/{{ application.test_progress.total }} modul ({{ application.test_progress.percent }}%)
+                                </span>
+                            </div>
+                            <div class="h-1.5 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
+                                <div
+                                    class="h-full rounded-full transition-all"
+                                    :class="application.test_progress.is_done ? 'bg-emerald-500' : 'bg-brand'"
+                                    :style="{ width: `${application.test_progress.percent}%` }"
+                                />
+                            </div>
+                        </div>
+                        <p
+                            v-if="application.test_expires_formatted"
+                            class="flex items-center gap-1 text-[11px]"
+                            :class="application.is_test_expired && application.status !== 'test_completed' ? 'font-medium text-amber-600 dark:text-amber-400' : 'text-zinc-500'"
+                        >
                             <Clock class="h-3 w-3" />
                             <span>Batas: {{ application.test_expires_formatted }}</span>
                         </p>
@@ -156,6 +196,34 @@ function toggleTestAccess() {
                                 <option value="accepted">Diterima</option>
                                 <option value="rejected">Ditolak</option>
                             </select>
+                        </div>
+                        <div
+                            v-if="showTestDeadlineField"
+                            class="space-y-1.5 rounded-md border border-brand/30 bg-brand/5 p-3"
+                        >
+                            <label class="flex items-center gap-1 font-medium text-zinc-800 dark:text-zinc-200">
+                                <Clock class="h-3.5 w-3.5 text-brand-fg" />
+                                <span>
+                                    Tenggat Waktu Psikotes (WIB)
+                                    <span v-if="isTestDeadlineRequired" class="text-rose-500">*</span>
+                                </span>
+                            </label>
+                            <input
+                                v-model="statusForm.test_expires_at"
+                                type="datetime-local"
+                                :required="isTestDeadlineRequired"
+                                class="h-9 w-full rounded-md border-zinc-300 bg-white px-2.5 text-xs dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                            />
+                            <p v-if="statusForm.errors.test_expires_at" class="text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                                {{ statusForm.errors.test_expires_at }}
+                            </p>
+                            <p v-else class="text-[11px] text-zinc-500">
+                                {{
+                                    isTestDeadlineRequired
+                                        ? 'Wajib diisi. Setelah melewati batas waktu ini, akses psikotes otomatis tertutup.'
+                                        : 'Opsional untuk sesi karyawan internal. Kosongkan bila tanpa batas waktu.'
+                                }}
+                            </p>
                         </div>
                         <div>
                             <label class="mb-1 block font-medium text-zinc-700 dark:text-zinc-300">Catatan Evaluasi HR</label>
