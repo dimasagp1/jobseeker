@@ -96,7 +96,7 @@ function logout() {
 
         <!-- Linear/Stripe-inspired Clean Sidebar (Locked to viewport height on desktop) -->
         <aside
-            class="fixed inset-y-0 left-0 z-50 flex h-screen flex-col border-r border-zinc-200 bg-white transition-all duration-150 print:hidden dark:border-zinc-800 dark:bg-zinc-950 lg:sticky lg:top-0 lg:shrink-0"
+            class="fixed inset-y-0 left-0 z-50 flex h-[100dvh] flex-col border-r border-zinc-200 bg-white transition-all duration-150 print:hidden dark:border-zinc-800 dark:bg-zinc-950 lg:sticky lg:top-0 lg:h-screen lg:shrink-0"
             :class="[
                 mobileOpen ? 'translate-x-0 w-60' : '-translate-x-full lg:translate-x-0',
                 collapsed ? 'lg:w-16' : 'lg:w-60',
@@ -189,15 +189,24 @@ function logout() {
                     <h1 class="truncate text-sm font-semibold text-zinc-900 dark:text-zinc-100">{{ title }}</h1>
                 </div>
 
-                <div class="flex items-center gap-2">
+                <div class="flex shrink-0 items-center gap-1.5 sm:gap-2">
                     <ThemeSwitcher />
                     <Link
                         href="/profile"
-                        class="flex h-8 items-center gap-2 rounded-md border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200"
+                        class="flex h-8 items-center gap-2 rounded-md border border-zinc-200 bg-white px-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 sm:px-2.5"
                     >
                         <UserAvatar :src="user.avatar_url" :name="user.name" size="xs" />
                         <span class="hidden max-w-[120px] truncate sm:inline">{{ user.name }}</span>
                     </Link>
+                    <button
+                        type="button"
+                        @click="logout"
+                        class="inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-zinc-200 px-2.5 text-xs font-medium text-zinc-600 transition hover:border-rose-300 hover:text-rose-600 dark:border-zinc-800 dark:text-zinc-300 dark:hover:text-rose-400 lg:hidden"
+                        title="Keluar"
+                    >
+                        <LogOut class="h-3.5 w-3.5 shrink-0" />
+                        <span>Keluar</span>
+                    </button>
                 </div>
             </header>
 

@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed } from 'vue';
-import { Link, usePage } from '@inertiajs/vue3';
-import { Menu, X } from 'lucide-vue-next';
+import { Link, router, usePage } from '@inertiajs/vue3';
+import { Menu, X, LogOut } from 'lucide-vue-next';
 import ThemeSwitcher from '@/Components/ThemeSwitcher.vue';
 import FlashToast from '@/Components/FlashToast.vue';
 
@@ -11,6 +11,11 @@ const mobileMenuOpen = ref(false);
 const site = computed(() => page.props.siteSettings || {});
 const user = computed(() => page.props.auth?.user || null);
 const currentUrl = computed(() => page.url);
+
+function logout() {
+    mobileMenuOpen.value = false;
+    router.post('/logout');
+}
 </script>
 
 <template>
@@ -111,6 +116,10 @@ const currentUrl = computed(() => page.url);
                     <div class="mt-2 flex gap-2 border-t border-zinc-200 pt-3 dark:border-zinc-800">
                         <template v-if="user">
                             <Link href="/dashboard" prefetch view-transition @click="mobileMenuOpen = false" class="flex-1 rounded-md bg-brand py-2 text-center text-xs font-medium text-white">Dashboard</Link>
+                            <button type="button" @click="logout" class="inline-flex flex-1 items-center justify-center gap-1.5 rounded-md border border-zinc-200 py-2 text-center text-xs font-medium text-zinc-700 hover:border-rose-300 hover:text-rose-600 dark:border-zinc-800 dark:text-zinc-200">
+                                <LogOut class="h-3.5 w-3.5" />
+                                <span>Keluar</span>
+                            </button>
                         </template>
                         <template v-else>
                             <Link href="/login" prefetch view-transition @click="mobileMenuOpen = false" class="flex-1 rounded-md border border-zinc-200 py-2 text-center text-xs font-medium dark:border-zinc-800">Masuk</Link>

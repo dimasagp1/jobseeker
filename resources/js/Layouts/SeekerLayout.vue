@@ -90,24 +90,24 @@ function logout() {
 <template>
     <div class="flex min-h-screen flex-col pb-16 md:pb-0">
         <header class="sticky top-0 z-30 border-b border-zinc-200 bg-white/95 backdrop-blur-sm dark:border-zinc-800 dark:bg-zinc-950/95">
-            <div class="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
-                <div class="flex items-center gap-6">
-                    <Link href="/seeker/dashboard" class="flex items-center gap-2.5">
+            <div class="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 px-4 sm:gap-4 sm:px-6">
+                <div class="flex min-w-0 flex-1 items-center gap-4 md:gap-6">
+                    <Link href="/seeker/dashboard" class="flex min-w-0 items-center gap-2.5">
                         <img
                             v-if="site.company_logo_url"
                             :src="site.company_logo_url"
                             alt="Logo"
-                            class="h-7 w-7 rounded object-contain"
+                            class="h-7 w-7 shrink-0 rounded object-contain"
                         />
-                        <span v-else class="flex h-7 w-7 items-center justify-center rounded-md bg-brand text-xs font-bold text-white">
+                        <span v-else class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-brand text-xs font-bold text-white">
                             {{ (site.company_name || 'H').charAt(0).toUpperCase() }}
                         </span>
-                        <span class="text-sm font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
+                        <span class="truncate text-sm font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
                             {{ site.company_name || 'HerbaTech' }}
                         </span>
                     </Link>
 
-                    <nav class="hidden items-center gap-1 md:flex">
+                    <nav class="hidden shrink-0 items-center gap-1 md:flex">
                         <Link
                             v-for="item in navItems"
                             :key="item.href"
@@ -131,7 +131,7 @@ function logout() {
                     </nav>
                 </div>
 
-                <div class="flex items-center gap-2">
+                <div class="flex shrink-0 items-center gap-1.5 sm:gap-2">
                     <ThemeSwitcher />
                     <Link
                         href="/seeker/profile"
@@ -143,10 +143,11 @@ function logout() {
                     <button
                         type="button"
                         @click="logout"
-                        class="inline-flex h-8 w-8 items-center justify-center rounded-md border border-zinc-200 text-zinc-500 transition hover:border-rose-300 hover:text-rose-600 dark:border-zinc-800 dark:text-zinc-400 dark:hover:text-rose-400"
+                        class="inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-zinc-200 px-2.5 text-xs font-medium text-zinc-600 transition hover:border-rose-300 hover:text-rose-600 dark:border-zinc-800 dark:text-zinc-300 dark:hover:text-rose-400"
                         title="Keluar"
                     >
-                        <LogOut class="h-3.5 w-3.5" />
+                        <LogOut class="h-3.5 w-3.5 shrink-0" />
+                        <span>Keluar</span>
                     </button>
                 </div>
             </div>
